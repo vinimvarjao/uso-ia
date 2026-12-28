@@ -458,11 +458,11 @@ function verGasto(grupo, chave) {
 
 async function carrega() {
   const le = async n => { try { const r = await fetch('data/' + n); if (r.status === 401) location.href = '/login'; return r.ok ? await r.json() : null; } catch { return null; } };
-  const [ag, pc, hist] = await Promise.all([le('agentes.json'), le('pc.json'), le('historico.json')]);
+  const [ag, pc, hist, frescas] = await Promise.all([le('agentes.json'), le('pc.json'), le('historico.json'), le('leituras_pc.json')]);
   historico = hist || [];
   atividade = [...(ag?.atividade || []), ...(pc?.atividade || [])];
   gerado = Object.fromEntries([['agentes', ag], ['pc', pc]].filter(([, d]) => d?.geradoEm).map(([k, d]) => [k, new Date(d.geradoEm).getTime()]));
-  contas = [...(ag?.contas || []), ...(pc?.contas || [])];
+  contas = [...(ag?.contas || []), ...(pc?.contas || []), ...(frescas?.contas || [])];
   linhas = [];
   const nomes = new Set([...(ag?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
   PLANOS = [...[...nomes].slice(0, 7), 'Outros'];

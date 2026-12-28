@@ -314,13 +314,45 @@ def contextos(meta, app):
             saida.append({"id": sid, "quem": projeto or ferramenta, "tarefa": nome or titulo, "ramoDe": origem, **r})
     return saida
 
+def executores():
+    """Com o que o T3 Code pode trabalhar neste PC e de qual conta cada um gasta. Só nomes, nada de chaves."""
+    try:
+        with open(os.path.expanduser(CONFIG.get("t3") or "~/.t3/userdata/settings.json")) as f:
+            instancias = json.load(f).get("providerInstances") or {}
+    except (OSError, ValueError, AttributeError):
+        return []
+    saida = []
+    for ident, i in instancias.items():
+        driver, cfg = i.get("driver"), i.get("config") or {}
+        if i.get("enabled") is False or driver not in ("claudeAgent", "codex"):
+            continue
+        conta = CONTAS["codex"] if driver == "codex" else CLAUDES.get(os.path.expanduser(cfg.get("homePath") or "~/.claude"))
+        if conta:
+            saida.append({"id": ident, "nome": i.get("displayName") or ident, "onde": "T3 Code (PC)", "conta": conta})
+    return saida
+
+def envia(nome, texto):
+    alvo = "/opt/uso-ia/www/data/" + nome
+    subprocess.run(["ssh", "-o", "BatchMode=yes", CONFIG["servidor"],
+                    f"cat > {alvo}.tmp && chmod 644 {alvo}.tmp && mv {alvo}.tmp {alvo}"],
+                   input=texto, text=True, check=True, timeout=60)
+
+def do_orcamento():
+    """O que o MCP precisa para dizer onde dá para trabalhar: executores e a reserva que o usuário quer em cada conta."""
+    return {"executores": executores(), "reserva_percent": CONFIG.get("reserva_percent", 20), "reservas": CONFIG.get("reservas", {})}
+
 def anota_leituras():
-    """Só o percentual de cada conta, num arquivo local: leve o bastante para rodar de poucos em poucos minutos."""
+    """Só o percentual de cada conta: leve o bastante para rodar de poucos em poucos minutos.
+
+    Guarda num arquivo local (para medir a precisão depois) e envia a última leitura ao painel.
+    """
     arquivo = os.path.expanduser("~/.local/share/uso-ia/leituras.jsonl")
     os.makedirs(os.path.dirname(arquivo), exist_ok=True)
+    lidas = limites()
     with open(arquivo, "a") as f:
-        for l in limites():
+        for l in lidas:
             f.write(json.dumps(l, ensure_ascii=False) + "\n")
+    envia("leituras_pc.json", json.dumps({"contas": lidas, **do_orcamento()}, ensure_ascii=False))
 
 def main():
     if sys.argv[1:] == ["--leituras"]:
@@ -359,14 +391,11 @@ def main():
                 linha(s["agent"], s["period"], dia, m["modelName"],
                       m.get("inputTokens", 0) + m.get("outputTokens", 0) + m.get("cacheCreationTokens", 0),
                       m.get("cacheReadTokens", 0))
-    dados = {"raiz": RAIZ, "linhas": linhas, "blocos": blocos, "atividade": atividade(), "contextos": contextos(meta, app), "contas": limites(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    dados = {"raiz": RAIZ, "linhas": linhas, "blocos": blocos, "atividade": atividade(), "contextos": contextos(meta, app), "contas": limites(), **do_orcamento(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     texto = json.dumps(dados, ensure_ascii=False)
     if len(sys.argv) > 1:
         open(sys.argv[1], "w").write(texto)
         return
-    alvo = "/opt/uso-ia/www/data/pc.json"
-    subprocess.run(["ssh", "-o", "BatchMode=yes", CONFIG["servidor"],
-                    f"cat > {alvo}.tmp && chmod 644 {alvo}.tmp && mv {alvo}.tmp {alvo}"],
-                   input=texto, text=True, check=True)
+    envia("pc.json", texto)
 
 main()

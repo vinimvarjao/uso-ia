@@ -122,11 +122,13 @@ def main():
     dados["geradoEm"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     destino = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "www/data/agentes.json")
     grava(destino, dados)
-    try:  # as leituras que o PC mandou também entram no histórico
-        with open(os.path.join(os.path.dirname(destino), "pc.json")) as f:
-            do_pc = json.load(f).get("contas") or []
-    except (OSError, ValueError):
-        do_pc = []
+    do_pc = []  # as leituras que o PC mandou também entram no histórico
+    for nome in ("pc.json", "leituras_pc.json"):
+        try:
+            with open(os.path.join(os.path.dirname(destino), nome)) as f:
+                do_pc += json.load(f).get("contas") or []
+        except (OSError, ValueError):
+            pass
     anota_limites(os.path.join(os.path.dirname(destino), "historico.json"), dados["contas"] + do_pc)
 
 def grava(destino, dados):

@@ -1,4 +1,5 @@
 {
+  "reserva_percent": 20,
   "servidor": "root@SEU_SERVIDOR",
   "pasta_projetos": "Developer",
   "node": "",

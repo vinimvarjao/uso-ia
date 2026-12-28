@@ -1,0 +1,7 @@
+[Unit]
+Description=Envia o percentual dos planos de IA ao painel
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/Developer/uso-ia/coletar_pc.py --leituras
+Nice=15
+IOSchedulingClass=idle
