@@ -12,18 +12,27 @@ const diaBR = s => s.slice(8) + '/' + s.slice(5, 7);
 const mediana = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const GATILHO = {dm: 'Conversa direta', mention: 'Menção em grupo', router: 'Roteamento de mensagem'};
 const estado = {periodo: '7', de: '', ate: '', origem: 'tudo', grupo: 'quem', cache: false, recentes: 7};
-let linhas = [], contas = [], historico = [], atividade = [], pcAte = 0, contextos = [], todosContextos = false, todoRanking = false, todosAchados = false;
+let linhas = [], blocos = [], contas = [], historico = [], atividade = [], gerado = {}, contextos = [], todosContextos = false, todoRanking = false, todosAchados = false;
+// O que está escolhido na aba Agora: o limite aberto ("plano|janela"), a janela mostrada e o filtro da visão geral.
+const visao = {aberto: null, qual: 'atual', tipo: 'todos'};
+const largo = matchMedia('(min-width:70rem)');
+const DURA = {five_hour: 5 * 36e5, seven_day: 7 * 864e5}, NOME_JANELA = {five_hour: '5 horas', seven_day: 'semana'};
+const SEM_REGISTRO = /antigravity|gemini|opencode/i; // ferramentas que não gravam a que horas rodaram
+const PRAZO = {agentes: 20 * 6e4, pc: 45 * 6e4}; // o dobro e meia do intervalo de coleta de cada lado
 const GRANDE = 2e5;
 
-// Divide o uso de uma janela: o que subiu sem nada rodar no agentes.chat nem no PC veio de outras fontes.
+const leiturasDe = (plano, janela) => historico.filter(h => planoDe(h.conta) === plano && h.janela === janela);
+const daJanela = (plano, janela, fim) => leiturasDe(plano, janela).filter(h => Math.abs(new Date(h.renova) - fim) < 36e5).sort((a, b) => new Date(a.at) - new Date(b.at));
+// Até quando os dois lados já contaram o que fizeram.
+const dadosAte = () => Math.min(...Object.values(gerado), Infinity);
+
+// Divide o uso de uma janela: o que subiu sem nada rodar no agentes.chat nem no PC é uso externo (no mínimo).
 function divide(plano, janela, fim, usado) {
-  const leituras = historico.filter(h => planoDe(h.conta) === plano && h.janela === janela && Math.abs(new Date(h.renova) - fim) < 36e5)
-    .sort((a, b) => new Date(a.at) - new Date(b.at));
+  const leituras = daJanela(plano, janela, fim), ate = dadosAte();
   let maior = leituras[0]?.usado ?? usado, visto = 0, fora = 0, ultima = new Date(leituras[0]?.at || 0).getTime();
-  const antes = Math.min(maior, usado);
   for (const h of leituras.slice(1)) {
     const t = new Date(h.at).getTime();
-    if (t > pcAte) break; // o PC ainda não enviou o que fez depois disso
+    if (t > ate) break; // um dos lados ainda não enviou o que fez depois disso
     const subiu = h.usado - maior;
     if (subiu > 0) {
       const rodou = atividade.some(a => (!a.conta || planoDe(a.conta) === plano) &&
@@ -33,9 +42,9 @@ function divide(plano, janela, fim, usado) {
     }
     ultima = t;
   }
-  return {visto, fora, antes, resto: Math.max(0, usado - visto - fora - antes), desde: leituras[0]?.at};
+  visto = Math.min(visto, usado); fora = Math.min(fora, usado - visto);
+  return {visto, fora, semOrigem: usado - visto - fora};
 }
-
 
 const valor = l => l.novo + (estado.cache ? l.cache : 0);
 const soma = ls => ls.reduce((a, l) => a + valor(l), 0);
@@ -83,46 +92,168 @@ function limites() {
   });
 }
 
-const doPlano = j => `${j.kind === 'five_hour' ? 'a janela de 5 horas' : 'a semana'} do <span class="${j.nivel}">${esc(j.plano)}</span>`;
-const maiuscula = s => s[0].toUpperCase() + s.slice(1);
+const dur = ms => ms >= 864e5 ? `${Math.round(ms / 864e5)} ${ms >= 1.5 * 864e5 ? 'dias' : 'dia'}` : ms >= 36e5 ? `${Math.floor(ms / 36e5)}h${String(Math.floor(ms % 36e5 / 6e4)).padStart(2, '0')}` : `${Math.max(1, Math.round(ms / 6e4))} min`;
+const marcado = j => `<span class="${j.nivel}">${esc(j.plano)}</span>`;
+const daSemana = j => j.kind === 'seven_day';
+
+// O topo: primeiro o que deixa parado por mais tempo, com o limite semanal na frente.
 function resumo(lista) {
-  const ruins = lista.flatMap(p => Object.values(p.janelas)).filter(j => j.nivel)
-    .sort((a, b) => (b.nivel === 'alerta') - (a.nivel === 'alerta') || b.usado - a.usado);
   if (!lista.length) return ['Sem leitura de limites ainda.', ''];
-  if (!ruins.length) return ['Pode trabalhar. Nenhum limite preocupa.', ''];
-  const porque = j => j.usado >= 100 ? `${maiuscula(doPlano(j))} esgotou e renova ${quando(j.fim)}.`
-    : j.acaba ? `No ritmo atual, ${doPlano(j)} acaba ${quando(j.acaba)} e só renova ${quando(j.fim)}.`
-    : `Restam ${100 - j.usado}% para ${doPlano(j)}, que renova ${quando(j.fim)}.`;
-  const planoRuim = new Set(ruins.map(j => j.plano));
-  const folga = lista.filter(p => !planoRuim.has(p.plano)).map(p => p.plano);
-  let frase;
-  if (ruins[0].usado >= 100) frase = `${maiuscula(doPlano(ruins[0]))} esgotou.`;
-  else if (ruins.length === 1) frase = `Pode trabalhar. Só ${doPlano(ruins[0])} preocupa.`;
-  else frase = `Atenção: ${ruins.length} limites preocupam.`;
-  const extra = ruins[0].usado >= 100 && folga.length ? ` Há folga em ${esc(folga.join(', '))}.` : '';
-  return [frase, ruins.slice(0, 3).map(porque).join(' ') + extra];
+  const riscos = lista.flatMap(p => Object.values(p.janelas).filter(j => j.usado >= 100 || j.acaba)
+      .filter(j => daSemana(j) || !(p.janelas.seven_day?.usado >= 100))) // com a semana esgotada, o de 5 horas não importa
+    .map(j => ({...j, parado: j.fim - (j.usado >= 100 ? Date.now() : j.acaba)}))
+    .sort((a, b) => daSemana(b) - daSemana(a) || b.parado - a.parado);
+  if (!riscos.length) {
+    const perto = lista.flatMap(p => Object.values(p.janelas)).filter(j => j.usado >= 90).sort((a, b) => daSemana(b) - daSemana(a) || b.usado - a.usado)[0];
+    return perto ? [`${marcado(perto)} está perto do limite.`, `Restam ${100 - perto.usado}% ${daSemana(perto) ? 'da semana' : 'das 5 horas'}, que renova ${momento(perto.fim)}.`]
+      : ['Pode trabalhar. Nenhum limite preocupa.', ''];
+  }
+  const [a, ...resto] = riscos;
+  const frase = a.usado >= 100 ? `${marcado(a)} está parado até ${momento(a.fim)}.` : `${marcado(a)} pode ficar ${dur(a.parado)} parado.`;
+  const explica = a.usado >= 100 ? `${daSemana(a) ? 'O limite da semana' : 'A janela de 5 horas'} esgotou.`
+    : `${daSemana(a) ? 'A semana' : 'A janela de 5 horas'} acaba ${momento(a.acaba)} e só renova ${momento(a.fim)}.`;
+  const menor = j => j.usado >= 100 ? `${marcado(j)} está parado até ${momento(j.fim)}.`
+    : !daSemana(j) && diaDe(j.acaba) === diaDe(Date.now()) ? `Hoje: ${marcado(j)} pausa das ${hora(j.acaba)} às ${hora(j.fim)}.`
+    : `${marcado(j)} pode ficar ${dur(j.parado)} parado.`;
+  return [frase, explica + resto.slice(0, 3).map(j => `<span class="menor">${menor(j)}</span>`).join('')];
+}
+
+// Para decidir: quanto frear, onde frear e para onde passar.
+function decide(j, tarefas, total) {
+  let ritmo = 'dá para chegar até a renovação.';
+  if (j.usado >= 100) ritmo = `esgotado até ${momento(j.fim)}.`;
+  else if (j.acaba) {
+    const f = ((100 - j.usado) / (1 - j.passou)) / (j.usado / j.passou);
+    const quanto = f > .85 ? 'um pouco menos do que' : f > .65 ? 'cerca de três quartos do que' : f > .4 ? 'cerca de metade do que' : f > .2 ? 'cerca de um terço do que' : 'quase nada perto do que';
+    ritmo = `para chegar até ${momento(j.fim)}, gaste ${quanto} vem gastando.`;
+  }
+  const folga = limites().filter(p => p.plano !== j.plano && Date.now() - new Date(p.lido) < 3 * 36e5 && p.janelas.seven_day
+      && p.janelas.seven_day.usado < 90 && !p.janelas.seven_day.acaba && !p.janelas.five_hour?.acaba && !(p.janelas.five_hour?.usado >= 90))
+    .sort((a, b) => a.janelas.seven_day.usado - b.janelas.seven_day.usado)[0];
+  const maior = tarefas[0];
+  return `<dl class="decide"><dt>Ritmo</dt><dd>${ritmo}</dd>${maior ? `<dt>Maior gasto</dt><dd>${esc(maior.titulo)}, ${Math.round(maior.v / total * 100)}% do registrado</dd>` : ''}${folga ? `<dt>Com folga</dt><dd>${esc(folga.plano)}, ${100 - folga.janelas.seven_day.usado}% livre na semana</dd>` : ''}</dl>`;
+}
+
+// A janela que já renovou, pela última leitura guardada dela.
+function anterior(plano, kind, atual) {
+  const aberta = atual && !atual.parada && !atual.venceu;
+  const vencidas = leiturasDe(plano, kind).filter(h => new Date(h.renova) <= Date.now() && !(aberta && Math.abs(new Date(h.renova) - atual.fim) < 36e5));
+  if (!vencidas.length) return null;
+  const fim = Math.max(...vencidas.map(h => new Date(h.renova).getTime()));
+  return {plano, kind, fim, usado: Math.max(...daJanela(plano, kind, fim).map(h => h.usado)), encerrada: true};
+}
+
+// O que o agentes.chat e o PC registraram entre o começo e o fim de uma janela, por tarefa.
+function tarefasDe(plano, inicio, fim) {
+  const ls = blocos.filter(b => b.plano === plano && b.meio >= inicio && b.meio < fim);
+  return [...agrupa(ls, chaveTarefa)].map(([chave, x]) => ({chave, titulo: x[0].tarefa, l: x[0], v: x.reduce((s, l) => s + l.novo, 0),
+    execs: [...agrupa(x, l => l.id).values()].map(e => ({at: Math.min(...e.map(l => l.meio)) - 45e4, modelos: [...new Set(e.map(l => l.modelo))].join(', '), v: e.reduce((s, l) => s + l.novo, 0)})).sort((a, b) => b.at - a.at)}))
+    .filter(t => t.v > 0).sort((a, b) => b.v - a.v);
+}
+
+const dica = texto => `<span class="dica-i" tabindex="0" aria-label="${texto}">ⓘ<span role="tooltip">${texto}</span></span>`;
+
+function listaTarefas(tarefas, total, abertas) {
+  if (!tarefas.length) return '<p class="vazio fraco">Nada registrado no PC nem no agentes.chat nesta janela.</p>';
+  const maior = tarefas[0].v;
+  const linha = t => `<details class="fonte" data-k="${esc(t.chave)}"${abertas.has(t.chave) ? ' open' : ''}><summary><span class="nome">${esc(t.titulo)}<span class="meta">${onde(t.l)}${ramo(t.l)}</span></span><span class="fraco">${fmt(t.v)}</span><b>${Math.round(t.v / total * 100)}%</b><span class="medida"><i style="width:${t.v / maior * 100}%"></i></span></summary>
+    <div class="dentro">${t.execs.slice(0, 10).map(e => `<div class="sub">${item(`${quando(e.at)} <span class="fraco">${esc(e.modelos)}</span>`, '', e.v, t.v)}</div>`).join('')}${t.execs.length > 10 ? `<p class="fraco">Mostrando as 10 mais recentes de ${t.execs.length}.</p>` : ''}</div></details>`;
+  const resto = tarefas.slice(6);
+  return `<div class="cab-lista fraco"><span>Registrado nesta janela</span><span>tokens novos</span><span>parte</span></div>${tarefas.slice(0, 6).map(linha).join('')}` +
+    (resto.length ? `<details class="resto" data-k="resto"${abertas.has('resto') ? ' open' : ''}><summary class="fraco">Outras ${resto.length} tarefas</summary>${resto.map(linha).join('')}</details>` : '');
+}
+
+function avisos() {
+  const atrasados = [['pc', 'O PC', 'nele'], ['agentes', 'O agentes.chat', 'nele']].filter(([k]) => !gerado[k] || Date.now() - gerado[k] > PRAZO[k]);
+  if (!atrasados.length) return `<p class="fraco envio">PC enviou até ${momento(gerado.pc)} · agentes.chat até ${momento(gerado.agentes)}</p>`;
+  return atrasados.map(([k, nome, ele]) => `<p class="alerta-envio">${gerado[k] ? `${nome} não envia desde ${momento(gerado[k])}. O que rodou ${ele} depois disso ainda não aparece aqui.` : `${nome} não enviou dados.`}</p>`).join('');
+}
+
+function corpo(p, kind, abertas) {
+  const atual = p.janelas[kind], aberta = atual && !atual.parada && !atual.venceu;
+  const qual = visao.qual;
+  const seg = `<div class="seg qual" role="group" aria-label="Janela">${[['atual', 'Atual'], ['anterior', 'Anterior']].map(([v, n]) => `<button type="button" data-qual="${v}" aria-pressed="${v === qual}">${n}</button>`).join('')}</div>`;
+  const j = qual === 'atual' ? (aberta ? atual : null) : anterior(p.plano, kind, atual);
+  if (!j) return seg + `<p class="vazio fraco">${qual === 'atual' ? 'A janela atual ainda não começou.' : 'Ainda não há leitura guardada de uma janela anterior.'}</p>`;
+  const inicio = j.fim - DURA[kind], registro = !SEM_REGISTRO.test(p.plano);
+  const tarefas = registro ? tarefasDe(p.plano, inicio, j.fim) : [], total = tarefas.reduce((s, t) => s + t.v, 0);
+  const d = registro && j.usado ? divide(p.plano, kind, j.fim, j.usado) : null;
+  const estadoJanela = j.encerrada ? 'encerrada' : j.acaba ? `<span class="atencao">acaba ${momento(j.acaba)}</span>` : `renova ${momento(j.fim)}`;
+  const periodo = kind === 'five_hour' ? `${momento(inicio)} às ${hora(j.fim)}` : `${quando(inicio)} a ${quando(j.fim)}`;
+  return `${seg}<div class="total-limite"><strong class="${j.nivel || ''}">${j.usado}%</strong><span class="fraco">do limite usado · ${estadoJanela}<br>${periodo}</span></div>
+    ${j.encerrada ? '' : decide(j, tarefas, total) + avisos()}
+    ${d && d.fora ? `<p class="aviso-fora"><b>Uso externo:</b> pelo menos ${d.fora}% ${dica('Subiu sem nada rodando no agentes.chat nem no PC: claude.ai, ChatGPT, celular ou outro computador.')}</p>` : ''}
+    ${d && d.semOrigem ? `<p class="fraco sem-origem">Sem origem: ${d.semOrigem}% ${dica('Já estava usado na primeira leitura da janela, ou subiu depois do último envio. Não dá para saber de onde veio.')}</p>` : ''}
+    ${registro ? listaTarefas(tarefas, total, abertas) + '<p class="fraco rodape">A parte considera só o que foi registrado.</p>' : '<p class="vazio fraco">Sem detalhe: esta ferramenta não registra a que horas rodou.</p>'}`;
+}
+
+// Visão geral: cada limite aberto, pelo tempo de janela que passou e o quanto foi usado.
+function geral(lista) {
+  const series = [];
+  for (const p of lista) for (const [kind, j] of Object.entries(p.janelas)) {
+    if (j.parada || j.venceu || (visao.tipo !== 'todos' && visao.tipo !== kind)) continue;
+    const inicio = j.fim - DURA[kind];
+    let maior = 0;
+    const pts = daJanela(p.plano, kind, j.fim).map(h => [Math.min(1, Math.max(0, (new Date(h.at) - inicio) / DURA[kind])), maior = Math.max(maior, h.usado)]);
+    pts.push([Math.max(j.passou, pts.at(-1)?.[0] || 0), Math.max(j.usado, maior)]);
+    series.push({chave: p.plano + '|' + kind, plano: p.plano, kind, j, pts, risco: !!j.acaba || j.usado >= 90});
+  }
+  const L = 100, caminho = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${(x * L).toFixed(2)} ${(100 - y).toFixed(2)}`).join('');
+  // Os rótulos não se sobrepõem: quem está perto de outro sobe.
+  const rotulos = series.map(s => { const [x, y] = s.pts.at(-1); return {s, x, y, topo: 100 - y}; }).sort((a, b) => b.topo - a.topo);
+  rotulos.forEach((r, i) => { for (const o of rotulos.slice(0, i)) if (Math.abs(o.x - r.x) < .3 && Math.abs(o.topo - r.topo) < 5) r.topo = o.topo - 5; });
+  const tipos = [['todos', 'Todos'], ['five_hour', '5 horas'], ['seven_day', 'Semana']];
+  return `<div class="cartao geral"><div class="geral-topo"><div><h2>Ritmo de cada limite</h2><p class="fraco">Cada ponto é uma leitura. Tracejado: se o ritmo médio da janela continuar. Clique em um limite.</p></div>
+    <div class="seg" role="group" aria-label="Tipo de limite">${tipos.map(([v, n]) => `<button type="button" data-tipo="${v}" aria-pressed="${v === visao.tipo}">${n}</button>`).join('')}</div></div>
+    ${series.length ? `<div class="plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      ${[0, 25, 50, 75, 100].map(v => `<line x1="0" x2="100" y1="${v}" y2="${v}" class="grade"/>`).join('')}<line x1="0" y1="100" x2="100" y2="0" class="diagonal"/>
+      ${series.map(s => { const [x, y] = s.pts.at(-1), xf = s.j.acaba ? (s.j.acaba - (s.j.fim - DURA[s.kind])) / DURA[s.kind] : 0;
+        return `<path class="${s.risco ? 'risco' : ''}" data-chave="${esc(s.chave)}" d="${caminho(s.pts)}"/>` + (xf ? `<path class="risco projecao" data-chave="${esc(s.chave)}" d="${caminho([[x, y], [xf, 100]])}"/>` : ''); }).join('')}</svg>
+      ${series.flatMap(s => s.pts.slice(0, -1).map(([x, y]) => `<span class="leitura${s.risco ? ' risco' : ''}" data-chave="${esc(s.chave)}" style="left:${x * 100}%;top:${100 - y}%"></span>`)).join('')}
+      ${[0, 50, 100].map(v => `<span class="marca-y" style="top:${100 - v}%">${v}%</span>`).join('')}
+      ${rotulos.map(({s, x, topo}) => `<button type="button" class="ponto${s.risco ? ' risco' : ''}${x > .6 ? ' esquerda' : ''}" data-limite="${esc(s.chave)}" data-chave="${esc(s.chave)}" style="left:${x * 100}%;top:${topo}%"><i></i>${esc(s.plano)} · ${s.kind === 'five_hour' ? '5 h' : 'semana'} <span class="fraco">${s.j.usado}%</span></button>`).join('')}
+    </div><div class="eixo-x fraco"><span>janela começa</span><span>metade do tempo</span><span>renova</span></div>` : '<p class="vazio fraco">Nenhuma janela em andamento.</p>'}</div>`;
 }
 
 function janela(j, nome) {
-  if (!j) return `<div class="janela"><div class="valor"><span>${nome}</span><strong class="fraco">sem limite</strong></div><div class="trilho" aria-hidden="true"></div></div>`;
-  const falta = j.fim - Date.now();
+  if (!j) return `<div class="janela"><span class="valor"><span>${nome}</span><strong class="fraco">sem limite</strong></span><span class="trilho" aria-hidden="true"></span></div>`;
+  const falta = j.fim - Date.now(), chave = j.plano + '|' + j.kind;
   const renova = j.parada ? 'começa no próximo uso' : j.venceu ? 'já renovou' : falta < 36e5 ? `renova em ${Math.max(1, Math.round(falta / 6e4))} min` : `renova ${momento(j.fim)}`;
-  const aviso = j.usado >= 100 ? 'Limite atingido' : j.acaba ? `Acaba ${momento(j.acaba)} neste ritmo` : '';
-  return `<div class="janela"><div class="valor"><span>${nome}</span><strong class="${j.nivel}">${Math.max(0, 100 - j.usado)}% livre</strong></div>
-    <div class="trilho" role="img" aria-label="${j.usado}% usado, ${Math.round(j.passou * 100)}% do período passou"><i class="${j.nivel}" style="width:${Math.min(100, j.usado)}%"></i>${j.venceu || j.parada ? '' : `<b style="left:${j.passou * 100}%"></b>`}</div>
-    <div>${renova}</div>${aviso ? `<div class="aviso-ritmo ${j.nivel}">${aviso}</div>` : ''}</div>`;
+  const aviso = j.usado >= 100 ? 'Limite atingido' : j.acaba ? `Acaba ${momento(j.acaba)}` : '';
+  return `<button type="button" class="janela abre" data-limite="${esc(chave)}" aria-expanded="${visao.aberto === chave}"><span class="valor"><span>${nome}</span><strong class="${j.nivel}">${Math.max(0, 100 - j.usado)}% livre</strong></span>
+    <span class="trilho" role="img" aria-label="${j.usado}% usado, ${Math.round(j.passou * 100)}% do período passou"><i class="${j.nivel}" style="width:${Math.min(100, j.usado)}%"></i>${j.venceu || j.parada ? '' : `<b style="left:${j.passou * 100}%"></b>`}</span>
+    <span class="linha-renova">${renova}</span>${aviso ? `<span class="aviso-ritmo ${j.nivel}">${aviso}</span>` : ''}</button>`;
+}
+
+// O detalhe vai ao lado no computador e embaixo do plano em tela estreita.
+function painel(lista) {
+  const abertas = new Set([...document.querySelectorAll('#lado details[open], .embaixo details[open]')].map(d => d.dataset.k));
+  const [plano, kind] = (visao.aberto || '|').split('|'), p = lista.find(x => x.plano === plano);
+  if (!p) visao.aberto = null;
+  for (const b of document.querySelectorAll('button.abre')) b.setAttribute('aria-expanded', b.dataset.limite === visao.aberto);
+  document.querySelectorAll('.embaixo').forEach(e => e.remove());
+  const topo = p && `<div class="topo-cartao"><h2>${esc(p.plano)} <span class="fraco">· ${NOME_JANELA[kind]}</span></h2><button type="button" class="fechar" data-fechar aria-label="Fechar">×</button></div>`;
+  const html = p ? `<div class="cartao detalhe">${topo}${corpo(p, kind, abertas)}</div>` : '';
+  $('#lado').innerHTML = largo.matches ? html || geral(lista) : '';
+  if (!largo.matches && p) document.querySelector(`.plano[data-plano="${CSS.escape(p.plano)}"]`).insertAdjacentHTML('beforeend', `<div class="embaixo">${html}</div>`);
+}
+
+function abre(chave) {
+  if (visao.aberto === chave) visao.aberto = null;
+  else {
+    visao.aberto = chave;
+    const [plano, kind] = chave.split('|'), j = limites().find(p => p.plano === plano)?.janelas[kind];
+    visao.qual = j && !j.parada && !j.venceu ? 'atual' : 'anterior';
+  }
+  painel(limites());
 }
 
 function planos() {
   const lista = limites(), [frase, explica] = resumo(lista);
   $('#frase').innerHTML = frase;
   $('#explica').innerHTML = explica;
-  $('#planos').innerHTML = lista.map(p => `<div class="plano"><div><h3>${esc(p.plano)}</h3>${Date.now() - new Date(p.lido) > 3 * 36e5 ? `<div class="fraco atencao">lido ${momento(p.lido)}</div>` : ''}</div>${janela(p.janelas.five_hour, '5 horas')}${janela(p.janelas.seven_day, 'Semana')}</div>`).join('');
-  const origem = lista.flatMap(p => Object.values(p.janelas).filter(j => !j.venceu && j.usado).map(j => {
-    const d = divide(j.plano, j.kind, j.fim, j.usado);
-    return `<p><strong>${esc(j.plano)}, ${j.kind === 'five_hour' ? '5 horas' : 'semana'}</strong> (${j.usado}% usado): ${d.visto}% agentes.chat ou PC, ${d.fora}% outras fontes, ${d.antes + d.resto}% sem separar.</p>`;
-  })).join('');
-  $('#origem').innerHTML = (origem || '<p>Nada usado nas janelas atuais.</p>') + '<p>Outras fontes (claude.ai, ChatGPT, celular, outro computador) é um mínimo: só conta o que subiu sem nada rodando no agentes.chat nem no PC. Sem separar inclui o gasto de antes de as leituras começarem.</p>';
+  $('#planos').innerHTML = lista.map(p => `<div class="plano" data-plano="${esc(p.plano)}"><div><h3>${esc(p.plano)}</h3>${Date.now() - new Date(p.lido) > 3 * 36e5 ? `<div class="fraco atencao">lido ${momento(p.lido)}</div>` : ''}</div>${janela(p.janelas.five_hour, '5 horas')}${janela(p.janelas.seven_day, 'Semana')}</div>`).join('');
+  painel(lista);
 }
 
 function anormal() {
@@ -330,7 +461,7 @@ async function carrega() {
   const [ag, pc, hist] = await Promise.all([le('agentes.json'), le('pc.json'), le('historico.json')]);
   historico = hist || [];
   atividade = [...(ag?.atividade || []), ...(pc?.atividade || [])];
-  pcAte = pc ? new Date(pc.geradoEm).getTime() : 0;
+  gerado = Object.fromEntries([['agentes', ag], ['pc', pc]].filter(([, d]) => d?.geradoEm).map(([k, d]) => [k, new Date(d.geradoEm).getTime()]));
   contas = [...(ag?.contas || []), ...(pc?.contas || [])];
   linhas = [];
   const nomes = new Set([...(ag?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
@@ -339,6 +470,10 @@ async function carrega() {
     linhas.push({...l, origem, rotina: origem === 'agentes' && !!l.tarefa, dia: diaDe(l.at), plano: planoDe(l.conta),
       quem: l.quem || 'sem agente', tarefa: l.tarefa || (origem === 'pc' ? 'Sessão sem título' : GATILHO[l.gatilho] || 'Outros')});
   }
+  blocos = [];
+  for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const b of d?.blocos || [])
+    blocos.push({...b, origem, meio: new Date(b.at).getTime() + 45e4, plano: planoDe(b.conta),
+      quem: b.quem || 'sem agente', tarefa: b.tarefa || (origem === 'pc' ? 'Sessão sem título' : GATILHO[b.gatilho] || 'Outros')});
   contextos = [];
   for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const c of d?.contextos || [])
     contextos.push({...c, origem, quem: c.quem || 'sem agente', tarefa: c.tarefa || (origem === 'pc' ? 'Sessão sem título' : GATILHO[c.gatilho] || 'Outros')});
@@ -351,6 +486,12 @@ document.addEventListener('click', e => {
   const t = s => e.target.closest(s);
   if (t('#abre-menu')) return menu(!$('#menu').classList.contains('aberto'));
   if (t('#menu a')) return menu(false);
+  if (t('.dica-i')) return;
+  if (t('[data-fechar]')) { visao.aberto = null; return painel(limites()); }
+  const limite = t('[data-limite]');
+  if (limite) return abre(limite.dataset.limite);
+  if (t('[data-qual]')) { visao.qual = t('[data-qual]').dataset.qual; return painel(limites()); }
+  if (t('[data-tipo]')) { visao.tipo = t('[data-tipo]').dataset.tipo; return painel(limites()); }
   if (t('#mais-filtros')) {
     const abrir = $('#filtros').hidden;
     $('#filtros').hidden = !abrir;
@@ -390,6 +531,16 @@ addEventListener('hashchange', () => { mostraAba(); scrollTo(0, 0); });
 $('#cache').addEventListener('change', e => { estado.cache = e.target.checked; desenha(); });
 let largura = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== largura) { largura = innerWidth; desenha(); } });
+// Apontar um limite na visão geral destaca a linha dele.
+function destaca(chave) {
+  const plot = document.querySelector('.plot');
+  if (!plot) return;
+  plot.classList.toggle('foco', !!chave);
+  plot.querySelectorAll('[data-chave]').forEach(e => e.classList.toggle('on', e.dataset.chave === chave));
+}
+for (const [ev, sai] of [['pointerover', false], ['focusin', false], ['pointerout', true], ['focusout', true]])
+  document.addEventListener(ev, e => { const p = e.target.closest?.('.ponto'); if (p) destaca(sai ? null : p.dataset.chave); });
+largo.addEventListener('change', planos);
 mostraAba();
 carrega();
 setInterval(carrega, 5 * 60e3);

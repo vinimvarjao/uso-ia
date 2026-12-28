@@ -15,6 +15,7 @@ RUNNER = CONFIG.get("runner", "/home/agentes/.agentes-runner/accounts")
 BANCO = CONFIG.get("banco", "postgres")  # começo do nome do container do Postgres do agentes.chat
 
 DIAS = 90
+DIAS_BLOCOS = 15  # cobre a janela semanal atual e a anterior
 SQL = """
 with u as (
   select run_id, agent_id, brain_account_id, model,
@@ -37,6 +38,22 @@ select json_build_object(
     left join agent_runs r on r.id = u.run_id
     left join lateral (select routine_id from routine_runs where agent_run_id = u.run_id limit 1) rr on true
     left join routines ro on ro.id = rr.routine_id),
+  'blocos', (select coalesce(json_agg(json_build_object(
+      'at', b.at, 'conta', m.label, 'quem', a.name, 'tarefa', ro.name, 'gatilho', r.trigger,
+      'id', coalesce(b.run_id::text, 'avulso'), 'modelo', b.model, 'novo', b.novo, 'cache', b.cache) order by b.at), '[]')
+    from (
+      select to_timestamp(floor(extract(epoch from created_at) / 900) * 900) as at, run_id, agent_id, brain_account_id, model,
+             sum(input_tokens + output_tokens + cache_write_tokens) as novo, sum(cache_read_tokens) as cache
+      from usage_records
+      where created_at > now() - interval '__BLOCOS__ days'
+      group by 1, 2, 3, 4, 5
+      having sum(input_tokens + output_tokens + cache_write_tokens + cache_read_tokens) > 0
+    ) b
+    left join agents a on a.id = b.agent_id
+    left join machine_accounts m on m.id = b.brain_account_id
+    left join agent_runs r on r.id = b.run_id
+    left join lateral (select routine_id from routine_runs where agent_run_id = b.run_id limit 1) rr on true
+    left join routines ro on ro.id = rr.routine_id),
   'atividade', (
     select coalesce(json_agg(json_build_object('conta', conta, 'de', de, 'ate', ate)), '[]') from (
       -- execuções: a conta vem do uso gravado no fim; em andamento, ainda não se sabe qual é
@@ -44,10 +61,10 @@ select json_build_object(
       from agent_runs r
       left join lateral (select brain_account_id from usage_records where run_id = r.id and brain_account_id is not null limit 1) x on true
       left join machine_accounts m on m.id = x.brain_account_id
-      where r.created_at > now() - interval '8 days' and (m.id is not null or r.finished_at is null)
+      where r.created_at > now() - interval '__BLOCOS__ days' and (m.id is not null or r.finished_at is null)
       union all
       select m.label, u.created_at, u.created_at from usage_records u join machine_accounts m on m.id = u.brain_account_id
-      where u.run_id is null and u.created_at > now() - interval '8 days'
+      where u.run_id is null and u.created_at > now() - interval '__BLOCOS__ days'
     ) a),
   'execucoes', (
     select coalesce(json_agg(json_build_object('sessao', r.brain_session_id, 'quem', a.name, 'tarefa', ro.name,
@@ -63,6 +80,7 @@ select json_build_object(
     from (select * from machine_accounts order by created_at) m where status = 'active')
 )
 """ % DIAS
+SQL = SQL.replace("__BLOCOS__", str(DIAS_BLOCOS))
 
 def contextos(execucoes):
     """Junta cada registro do runner ao agente e à rotina."""

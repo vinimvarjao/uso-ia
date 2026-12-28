@@ -2,7 +2,8 @@
 
 Painel privado que junta, numa tela só, o uso dos seus planos de IA: o que roda no [agentes.chat](https://github.com/agentes-chat/agentes-chat) self-hosted e o que o Claude Code e o Codex gravam no seu computador.
 
-- Quanto resta de cada plano (janelas de 5 horas e da semana) e quanto veio de outras fontes.
+- Quanto resta de cada plano (janelas de 5 horas e da semana) e quanto veio de uso externo.
+- Ao abrir um limite: o que rodou naquela janela e na anterior, por tarefa, quanto frear e qual plano tem folga.
 - O que saiu do normal: rotina, agente ou pasta que passou do dobro do próprio costume.
 - Tokens por dia e quem mais gasta: por agente ou pasta, tarefa, plano e modelo.
 - Um MCP só de leitura, para os seus agentes analisarem o uso e sugerirem otimizações.
@@ -19,6 +20,8 @@ Sem dependências no servidor além do Docker e do Python 3. Feito para uma inst
 | `contexto.py` | os dois | tamanho do contexto ao longo de cada chat |
 | `app/server.py` | servidor | página com login (Python 3.12, sessão de 30 dias) e o endereço `/mcp` |
 | `app/mcp.py` | servidor | as ferramentas do MCP, com as mesmas contas da página |
+
+`python3 -I coletar_pc.py --leituras` só anota o percentual em `~/.local/share/uso-ia/leituras.jsonl`, sem enviar nada; serve para juntar leituras mais frequentes.
 
 Do computador sobem tokens, modelo, nome da pasta, título de cada sessão e o percentual usado de cada conta do Claude Code e do Codex (lido pelo `/usage` e pelo `codex app-server`, sem gastar tokens). O texto das conversas não sai dele.
 
@@ -51,7 +54,7 @@ Fica em `https://SEU_DOMINIO/mcp` (HTTP, sem sessão) e só lê os arquivos de `
 | Ferramenta | O que responde |
 |---|---|
 | `uso_resumo` | totais do período, comparação com o anterior, por origem, plano, modelo e dia |
-| `uso_planos` | quanto resta de cada plano, ritmo e outras fontes |
+| `uso_planos` | por conta e janela (atual e anterior): quanto resta, ritmo, uso interno e externo, maiores gastos e folga |
 | `uso_anomalias` | o que passou do dobro do próprio costume |
 | `uso_ranking` | maiores gastos por agente ou pasta, tarefa, plano, modelo, dia ou origem |
 | `uso_contextos` | tamanho do contexto dos chats e o que mais ocupa |
@@ -75,7 +78,8 @@ Quem tem o token lê os nomes das pastas, dos agentes e os títulos dos chats. P
 
 ## Limites
 
-- "Outras fontes" (claude.ai, ChatGPT, celular, outro computador) é um mínimo: conta só o que o percentual do plano subiu sem nada rodando no agentes.chat nem no computador, e vale a partir da primeira leitura.
+- "Uso externo" (claude.ai, ChatGPT, celular, outro computador) é um mínimo: conta só o que o percentual do plano subiu sem nada rodando no agentes.chat nem no computador, e vale a partir da primeira leitura. O que veio antes dela aparece como "sem origem".
+- O percentual do limite não é dividido entre tarefas: a parte de cada uma é sobre os tokens registrados. OpenCode, Gemini e Antigravity não entram no detalhe por janela.
 - O contexto do Antigravity não é lido.
 - A leitura do banco depende das tabelas internas do agentes.chat e pode quebrar numa atualização.
 

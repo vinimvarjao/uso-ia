@@ -7,6 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # o -I tira a pa
 import contexto
 
 DIAS = 90
+DIAS_BLOCOS = 15  # cobre a janela semanal atual e a anterior
+BLOCO = 15 * 60  # o uso dentro das janelas vai em trechos de 15 minutos
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CCUSAGE = os.path.expanduser("~/.local/share/uso-ia/node_modules/.bin/ccusage")
 FUSO = "America/Fortaleza"
@@ -91,6 +93,8 @@ def claude(app, primeiro_dia):
 
     Uma ramificação copia as mensagens do chat de origem para o arquivo dela. Cada mensagem conta
     uma vez só, na sessão de origem. (O ccusage também conta uma vez, mas podia dar à ramificação.)
+
+    Devolve (por dia, em trechos de 15 minutos).
     """
     conta_de = {arq: (base, conta) for base, conta in CLAUDES.items()
                 for arq in glob.glob(base + "/projects/**/*.jsonl", recursive=True)}
@@ -117,7 +121,7 @@ def claude(app, primeiro_dia):
             sid, n = app[sid][2], n + 1
         return n
 
-    mensagens = {}  # id -> [ordem, conta, sessão, dia, modelo, entrada, saída, gravado, lido]
+    mensagens = {}  # id -> [ordem, conta, sessão, dia, instante, modelo, entrada, saída, gravado, lido]
     fuso = datetime.timezone(datetime.timedelta(hours=-3))
     for arq in arquivos:
         sid = sessao_de(arq)
@@ -130,7 +134,8 @@ def claude(app, primeiro_dia):
                     d = json.loads(linha)
                     m = d["message"]
                     u = m["usage"]
-                    dia = datetime.datetime.fromisoformat(d["timestamp"]).astimezone(fuso).date().isoformat()
+                    hora = datetime.datetime.fromisoformat(d["timestamp"])
+                    dia = hora.astimezone(fuso).date().isoformat()
                 except (ValueError, KeyError, TypeError):
                     continue
                 if not m.get("id") or m.get("model") == "<synthetic>":
@@ -138,16 +143,56 @@ def claude(app, primeiro_dia):
                 valores = [u.get(k) or 0 for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")]
                 antes = mensagens.get(m["id"])
                 if antes is None or ordem < antes[0]:
-                    mensagens[m["id"]] = [ordem, conta_de[arq][1], sid, dia, m.get("model"), *valores]
+                    mensagens[m["id"]] = [ordem, conta_de[arq][1], sid, dia, hora.timestamp(), m.get("model"), *valores]
                 elif ordem == antes[0]:  # a mesma resposta aparece várias vezes enquanto é gerada
-                    antes[5:] = map(max, antes[5:], valores)
-    total = {}
-    for _, conta, sid, dia, modelo, entrada, saiu, gravado, lido in mensagens.values():
+                    antes[6:] = map(max, antes[6:], valores)
+    total, trechos = {}, {}
+    corte = datetime.datetime.now().timestamp() - DIAS_BLOCOS * 86400
+    for _, conta, sid, dia, instante, modelo, entrada, saiu, gravado, lido in mensagens.values():
+        novo = entrada + saiu + gravado
         if dia >= primeiro_dia:
             t = total.setdefault((conta, sid, dia, modelo), [0, 0])
-            t[0] += entrada + saiu + gravado
+            t[0] += novo
             t[1] += lido
-    return [(conta, sid, dia, modelo, n, c) for (conta, sid, dia, modelo), (n, c) in total.items() if n or c]
+        if instante >= corte:
+            t = trechos.setdefault((conta, sid, int(instante // BLOCO) * BLOCO, modelo), [0, 0])
+            t[0] += novo
+            t[1] += lido
+    lista = lambda d: [(*chave, n, c) for chave, (n, c) in d.items() if n or c]
+    return lista(total), lista(trechos)
+
+def blocos_codex(corte):
+    """Uso do Codex em trechos de 15 minutos, pelos registros de sessão (o ccusage só dá o dia)."""
+    raiz, trechos = os.path.expanduser("~/.codex/sessions"), {}
+    for arq in glob.glob(raiz + "/**/*.jsonl", recursive=True):
+        if os.path.getmtime(arq) < corte:
+            continue
+        sid, modelo, anterior = os.path.relpath(arq, raiz)[:-6], None, None
+        with open(arq, errors="ignore") as f:
+            for linha in f:
+                if '"token_count"' not in linha and '"turn_context"' not in linha:
+                    continue
+                try:
+                    d = json.loads(linha)
+                    p = d.get("payload") or {}
+                    if d.get("type") == "turn_context":
+                        modelo = p.get("model") or modelo
+                        continue
+                    info = p.get("info") or {}
+                    u = info.get("last_token_usage")
+                    if not u or info.get("total_token_usage") == anterior:  # o mesmo evento, repetido
+                        continue
+                    anterior = info.get("total_token_usage")
+                    instante = datetime.datetime.fromisoformat(d["timestamp"]).timestamp()
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                if instante < corte:
+                    continue
+                lido = u.get("cached_input_tokens") or 0
+                t = trechos.setdefault((CONTAS["codex"], sid, int(instante // BLOCO) * BLOCO, modelo), [0, 0])
+                t[0] += max(0, (u.get("input_tokens") or 0) - lido) + (u.get("output_tokens") or 0)
+                t[1] += lido
+    return [(*chave, n, c) for chave, (n, c) in trechos.items() if n or c]
 
 def ccusage(dia):
     # O serviço do systemd não herda o PATH do terminal: com Node por fnm ou nvm, informe a pasta em "node".
@@ -158,8 +203,8 @@ def ccusage(dia):
     return json.loads(out).get("session", [])
 
 def atividade():
-    """Trechos em que o Claude Code ou o Codex deste PC estavam gerando (últimos 8 dias)."""
-    corte = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=8)).timestamp()
+    """Trechos em que o Claude Code ou o Codex deste PC estavam gerando (últimos 15 dias)."""
+    corte = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=DIAS_BLOCOS)).timestamp()
     fontes = [(conta, base + "/projects/**/*.jsonl", '"usage"') for base, conta in CLAUDES.items()]
     fontes.append((CONTAS["codex"], os.path.expanduser("~/.codex/sessions/**/*.jsonl"), '"timestamp"'))
     trechos = []
@@ -269,7 +314,17 @@ def contextos(meta, app):
             saida.append({"id": sid, "quem": projeto or ferramenta, "tarefa": nome or titulo, "ramoDe": origem, **r})
     return saida
 
+def anota_leituras():
+    """Só o percentual de cada conta, num arquivo local: leve o bastante para rodar de poucos em poucos minutos."""
+    arquivo = os.path.expanduser("~/.local/share/uso-ia/leituras.jsonl")
+    os.makedirs(os.path.dirname(arquivo), exist_ok=True)
+    with open(arquivo, "a") as f:
+        for l in limites():
+            f.write(json.dumps(l, ensure_ascii=False) + "\n")
+
 def main():
+    if sys.argv[1:] == ["--leituras"]:
+        return anota_leituras()
     meta = metadados()
     hoje = datetime.date.today()
     linhas = []
@@ -282,8 +337,19 @@ def main():
                        "ferramenta": ferramenta, "quem": projeto or ferramenta, "tarefa": nome or titulo,
                        "ramoDe": origem, "id": sid, "modelo": modelo, "novo": novo, "cache": cache})
 
-    for conta, sid, dia, modelo, novo, cache in claude(app, (hoje - datetime.timedelta(days=DIAS - 1)).isoformat()):
+    por_dia, do_claude = claude(app, (hoje - datetime.timedelta(days=DIAS - 1)).isoformat())
+    for conta, sid, dia, modelo, novo, cache in por_dia:
         linha("claude", sid, dia, modelo, novo, cache, conta)
+
+    blocos = []
+    corte = datetime.datetime.now().timestamp() - DIAS_BLOCOS * 86400
+    for ferramenta, lista in (("claude", do_claude), ("codex", blocos_codex(corte))):
+        for conta, sid, inicio, modelo, novo, cache in lista:
+            projeto, titulo = meta.get(sid, (None, None))
+            nome, origem, _ = app.get(sid, (None, None, None))
+            blocos.append({"at": datetime.datetime.fromtimestamp(inicio, datetime.timezone.utc).isoformat(), "conta": conta,
+                           "quem": projeto or ferramenta, "tarefa": nome or titulo, "ramoDe": origem, "id": sid,
+                           "modelo": modelo, "novo": novo, "cache": cache})
     for i in range(DIAS):
         dia = (hoje - datetime.timedelta(days=i)).isoformat()
         for s in ccusage(dia):
@@ -293,7 +359,7 @@ def main():
                 linha(s["agent"], s["period"], dia, m["modelName"],
                       m.get("inputTokens", 0) + m.get("outputTokens", 0) + m.get("cacheCreationTokens", 0),
                       m.get("cacheReadTokens", 0))
-    dados = {"raiz": RAIZ, "linhas": linhas, "atividade": atividade(), "contextos": contextos(meta, app), "contas": limites(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    dados = {"raiz": RAIZ, "linhas": linhas, "blocos": blocos, "atividade": atividade(), "contextos": contextos(meta, app), "contas": limites(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     texto = json.dumps(dados, ensure_ascii=False)
     if len(sys.argv) > 1:
         open(sys.argv[1], "w").write(texto)
