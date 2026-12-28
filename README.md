@@ -5,6 +5,7 @@ Painel privado que junta, numa tela só, o uso dos seus planos de IA: o que roda
 - Quanto resta de cada plano (janelas de 5 horas e da semana) e quanto veio de outras fontes.
 - O que saiu do normal: rotina, agente ou pasta que passou do dobro do próprio costume.
 - Tokens por dia e quem mais gasta: por agente ou pasta, tarefa, plano e modelo.
+- Um MCP só de leitura, para os seus agentes analisarem o uso e sugerirem otimizações.
 - Quanto cada chat está carregando de contexto, como isso cresceu e o que mais ocupa (estimativa por ferramenta, arquivos, mensagens e instruções), no geral, por pasta ou agente e por chat.
 
 Sem dependências no servidor além do Docker e do Python 3. Feito para uma instalação pessoal; testado em Linux (PC e servidor).
@@ -16,7 +17,8 @@ Sem dependências no servidor além do Docker e do Python 3. Feito para uma inst
 | `exportar_vps.py` | servidor | lê o banco do agentes.chat (só leitura) e os registros do runner, e grava `www/data/agentes.json` |
 | `coletar_pc.py` | computador | lê os registros locais e envia `pc.json` ao servidor por SSH |
 | `contexto.py` | os dois | tamanho do contexto ao longo de cada chat |
-| `app/server.py` | servidor | página com login (Python 3.12, sessão de 30 dias) |
+| `app/server.py` | servidor | página com login (Python 3.12, sessão de 30 dias) e o endereço `/mcp` |
+| `app/mcp.py` | servidor | as ferramentas do MCP, com as mesmas contas da página |
 
 Do computador sobem tokens, modelo, nome da pasta e título de cada sessão. O texto das conversas não sai dele.
 
@@ -42,6 +44,35 @@ No computador:
 3. Envie uma vez para testar: `python3 -I coletar_pc.py`.
 4. Para repetir em :00 e :30, copie `systemd/*` para `~/.config/systemd/user/`, ajuste o caminho em `ExecStart` e rode `systemctl --user enable --now uso-ia.timer`.
 
+## MCP
+
+Fica em `https://SEU_DOMINIO/mcp` (HTTP, sem sessão) e só lê os arquivos de `www/data`.
+
+| Ferramenta | O que responde |
+|---|---|
+| `uso_resumo` | totais do período, comparação com o anterior, por origem, plano, modelo e dia |
+| `uso_planos` | quanto resta de cada plano, ritmo e outras fontes |
+| `uso_anomalias` | o que passou do dobro do próprio costume |
+| `uso_ranking` | maiores gastos por agente ou pasta, tarefa, plano, modelo, dia ou origem |
+| `uso_contextos` | tamanho do contexto dos chats e o que mais ocupa |
+| `uso_chat` | um chat em detalhe |
+
+No servidor, crie o token (guardado em `auth/mcp_token`; sem ele o `/mcp` recusa tudo):
+
+```bash
+ssh -t root@SERVIDOR /opt/uso-ia/token.sh
+```
+
+No Claude Code, com o token na variável `TOKEN`:
+
+```bash
+claude mcp add --transport http --scope user uso-ia https://SEU_DOMINIO/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+No agentes.chat, conecte um MCP por endereço com o mesmo cabeçalho `Authorization`. Outros clientes que aceitem MCP por HTTP com cabeçalho também servem.
+
+Quem tem o token lê os nomes das pastas, dos agentes e os títulos dos chats. Para trocar o token, rode `token.sh` de novo.
+
 ## Limites
 
 - "Outras fontes" (claude.ai, ChatGPT, celular, outro computador) é um mínimo: conta só o que o percentual do plano subiu sem nada rodando no agentes.chat nem no computador, e vale a partir da primeira leitura.
@@ -50,7 +81,7 @@ No computador:
 
 ## Testes
 
-`teste_login.py` testa o login com uma senha descartável, num container `python:3.12-alpine` com `app/` e `www/` montados em `/srv`, ou na imagem do `Dockerfile` com `www/data` montada.
+`teste_login.py` testa o login com uma senha descartável e `teste_mcp.py` testa o MCP com um token descartável (precisa de `www/data` preenchida), num container `python:3.12-alpine` com `app/` e `www/` montados em `/srv`, ou na imagem do `Dockerfile` com `www/data` montada.
 
 ## Licença
 

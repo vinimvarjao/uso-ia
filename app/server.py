@@ -1,12 +1,16 @@
-"""Servidor da página: login próprio e arquivos estáticos. Python 3.12 (usa crypt)."""
-import crypt, hashlib, hmac, os, time, warnings
+"""Servidor da página (login próprio e arquivos estáticos) e do MCP (token). Python 3.12 (usa crypt)."""
+import crypt, hashlib, hmac, json, os, sys, time, warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mcp
+
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 WWW = os.environ.get("WWW", "/srv/www")
 SENHAS = os.environ.get("SENHAS", "/srv/auth/htpasswd")
+TOKEN_MCP = os.environ.get("TOKEN_MCP", "/srv/auth/mcp_token")
 DURA = 30 * 86400
 TIPOS = {"html": "text/html", "css": "text/css", "js": "text/javascript", "json": "application/json"}
 ABERTOS = {"/login": "login.html", "/estilo.css": "estilo.css"}
@@ -31,6 +35,14 @@ def sessao_vale(cookie):
         return int(expira) > time.time() and hmac.compare_digest(marca, assina(usuario, expira, hash_))
     except (KeyError, ValueError):
         return False
+
+def token_vale(cabecalho):
+    try:
+        with open(TOKEN_MCP) as f:
+            token = f.read().strip()
+    except OSError:
+        return False
+    return len(token) >= 32 and hmac.compare_digest((cabecalho or "").encode(), f"Bearer {token}".encode())
 
 class Pagina(BaseHTTPRequestHandler):
     server_version, sys_version = "uso", ""
@@ -58,8 +70,33 @@ class Pagina(BaseHTTPRequestHandler):
     def cookie(self, valor, idade):
         return f"sessao={valor}; Path=/; Max-Age={idade}; HttpOnly; Secure; SameSite=Lax"
 
+    def ip(self):
+        # O Traefik acrescenta o IP real no fim do cabeçalho.
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
+
+    def mcp(self):
+        """MCP por HTTP, sem sessão: cada POST leva o token e recebe a resposta em JSON."""
+        if not token_vale(self.headers.get("Authorization")):
+            return self.responde(401, extra=[("WWW-Authenticate", "Bearer")])
+        try:
+            tamanho = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return self.responde(400)
+        if not 0 < tamanho <= 65536:
+            return self.responde(400)
+        try:
+            pedido = json.loads(self.rfile.read(tamanho))
+        except ValueError:
+            return self.responde(400)
+        resposta = mcp.responde(os.path.join(WWW, "data"), pedido)
+        if resposta is None:
+            return self.responde(202)
+        self.responde(200, json.dumps(resposta, ensure_ascii=False).encode(), "application/json")
+
     def do_GET(self):
         caminho = self.path.split("?")[0]
+        if caminho == "/mcp":  # não há fluxo de avisos do servidor
+            return self.responde(405, extra=[("Allow", "POST")])
         logado = sessao_vale(self.headers.get("Cookie"))
         if caminho == "/login" and logado:
             return self.vai("/")
@@ -79,12 +116,13 @@ class Pagina(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
+        if self.path == "/mcp":
+            return self.mcp()
         if self.path == "/sair":
             return self.vai("/login", self.cookie("", 0))
         if self.path != "/login":
             return self.responde(404)
-        # O Traefik acrescenta o IP real no fim do cabeçalho.
-        ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
+        ip = self.ip()
         recentes = [t for t in falhas.get(ip, []) if t > time.time() - 900]
         if len(recentes) >= 8:
             return self.vai("/login#espera")
