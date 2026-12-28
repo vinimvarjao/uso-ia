@@ -1,0 +1,111 @@
+"""Servidor da página: login próprio e arquivos estáticos. Python 3.12 (usa crypt)."""
+import crypt, hashlib, hmac, os, time, warnings
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
+from urllib.parse import parse_qs
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+WWW = os.environ.get("WWW", "/srv/www")
+SENHAS = os.environ.get("SENHAS", "/srv/auth/htpasswd")
+DURA = 30 * 86400
+TIPOS = {"html": "text/html", "css": "text/css", "js": "text/javascript", "json": "application/json"}
+ABERTOS = {"/login": "login.html", "/estilo.css": "estilo.css"}
+FECHADOS = {"/": "index.html", "/app.js": "app.js", "/data/agentes.json": "data/agentes.json", "/data/pc.json": "data/pc.json", "/data/historico.json": "data/historico.json"}
+falhas = {}  # ip -> instantes das últimas tentativas erradas
+
+def usuarios():
+    try:
+        with open(SENHAS) as f:
+            return dict(l.strip().split(":", 1) for l in f if ":" in l)
+    except OSError:
+        return {}
+
+def assina(usuario, expira, hash_):
+    # A chave é o próprio hash: trocar a senha derruba as sessões abertas.
+    return hmac.new(hash_.encode(), f"{usuario}|{expira}".encode(), hashlib.sha256).hexdigest()
+
+def sessao_vale(cookie):
+    try:
+        usuario, expira, marca = SimpleCookie(cookie or "")["sessao"].value.split("|")
+        hash_ = usuarios()[usuario]
+        return int(expira) > time.time() and hmac.compare_digest(marca, assina(usuario, expira, hash_))
+    except (KeyError, ValueError):
+        return False
+
+class Pagina(BaseHTTPRequestHandler):
+    server_version, sys_version = "uso", ""
+    timeout = 15
+
+    def responde(self, codigo, corpo=b"", tipo="text/plain", extra=()):
+        self.send_response(codigo)
+        cab = [("Content-Type", tipo + "; charset=utf-8"), ("Content-Length", str(len(corpo))),
+               ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer"),
+               ("X-Robots-Tag", "noindex, nofollow"), ("X-Content-Type-Options", "nosniff"),
+               ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")]
+        for nome, valor in cab + list(extra):
+            self.send_header(nome, valor)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corpo)
+
+    def vai(self, onde, cookie=None):
+        extra = [("Location", onde)]
+        if cookie is not None:
+            extra.append(("Set-Cookie", cookie))
+        self.responde(303, extra=extra)
+
+    def cookie(self, valor, idade):
+        return f"sessao={valor}; Path=/; Max-Age={idade}; HttpOnly; Secure; SameSite=Lax"
+
+    def do_GET(self):
+        caminho = self.path.split("?")[0]
+        logado = sessao_vale(self.headers.get("Cookie"))
+        if caminho == "/login" and logado:
+            return self.vai("/")
+        arquivo = ABERTOS.get(caminho)
+        if not arquivo and caminho in FECHADOS:
+            if not logado:
+                return self.vai("/login") if caminho == "/" else self.responde(401)
+            arquivo = FECHADOS[caminho]
+        if not arquivo:
+            return self.responde(404, b"Nada aqui.")
+        try:
+            with open(os.path.join(WWW, arquivo), "rb") as f:
+                self.responde(200, f.read(), TIPOS[arquivo.rsplit(".", 1)[1]])
+        except OSError:
+            self.responde(404, b"Nada aqui.")
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        if self.path == "/sair":
+            return self.vai("/login", self.cookie("", 0))
+        if self.path != "/login":
+            return self.responde(404)
+        # O Traefik acrescenta o IP real no fim do cabeçalho.
+        ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
+        recentes = [t for t in falhas.get(ip, []) if t > time.time() - 900]
+        if len(recentes) >= 8:
+            return self.vai("/login#espera")
+        try:
+            tamanho = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return self.responde(400)
+        if not 0 < tamanho <= 4096:
+            return self.responde(400)
+        dados = parse_qs(self.rfile.read(tamanho).decode("utf-8", "replace"))
+        usuario, senha = dados.get("usuario", [""])[0], dados.get("senha", [""])[0]
+        hash_ = usuarios().get(usuario)
+        if hash_ and senha and hmac.compare_digest(crypt.crypt(senha, hash_) or "", hash_):
+            falhas.pop(ip, None)
+            expira = str(int(time.time()) + DURA)
+            return self.vai("/", self.cookie(f"{usuario}|{expira}|{assina(usuario, expira, hash_)}", DURA))
+        falhas[ip] = recentes + [time.time()]
+        time.sleep(1)
+        self.vai("/login#senha")
+
+    def log_message(self, *args):
+        pass
+
+ThreadingHTTPServer((os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORTA", 80))), Pagina).serve_forever()

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Uso de IA</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main class="entrada">
+  <h1>Uso de IA</h1>
+  <form method="post" action="/login">
+    <p class="aviso erro" id="senha">Usuário ou senha não conferem.</p>
+    <p class="aviso erro" id="espera">Muitas tentativas. Espere 15 minutos.</p>
+    <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+    <button>Entrar</button>
+  </form>
+</main>
+</body>
+</html>

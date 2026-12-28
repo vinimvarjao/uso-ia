@@ -1,0 +1,7 @@
+[Unit]
+Description=Coleta o uso local de IA a cada 30 minutos
+[Timer]
+OnStartupSec=5min
+OnUnitActiveSec=30min
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Envia o uso local de IA ao painel
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/Developer/uso-ia/coletar_pc.py
+Nice=15
+IOSchedulingClass=idle

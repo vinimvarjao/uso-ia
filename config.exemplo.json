@@ -1,0 +1,13 @@
+{
+  "servidor": "root@SEU_SERVIDOR",
+  "pasta_projetos": "Developer",
+  "node": "",
+  "contas_pc": {
+    "claude": "Claude (PC)",
+    "codex": "ChatGPT (PC)"
+  },
+
+  "banco": "postgres",
+  "runner": "/home/agentes/.agentes-runner/accounts",
+  "planos": ["Claude", "ChatGPT"]
+}

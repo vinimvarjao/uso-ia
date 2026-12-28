@@ -1,0 +1,15 @@
+services:
+  uso-ia:
+    image: python:3.12-alpine
+    command: python3 /srv/app/server.py
+    user: "101:101"
+    expose:
+      - "80"
+    restart: unless-stopped
+    mem_limit: 96m
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - /opt/uso-ia/www:/srv/www:ro
+      - /opt/uso-ia/app:/srv/app:ro
+      - /opt/uso-ia/auth:/srv/auth:ro
