@@ -40,7 +40,7 @@ No computador:
 1. Instale o ccusage: `npm i --prefix ~/.local/share/uso-ia ccusage@20.1.5`.
 2. Copie `config.exemplo.json` para `config.json` e preencha `servidor`, `contas_pc` e `pasta_projetos`.
 3. Envie uma vez para testar: `python3 -I coletar_pc.py`.
-4. Para repetir a cada 30 minutos, copie `systemd/*` para `~/.config/systemd/user/`, ajuste o caminho em `ExecStart` e rode `systemctl --user enable --now uso-ia.timer`.
+4. Para repetir em :00 e :30, copie `systemd/*` para `~/.config/systemd/user/`, ajuste o caminho em `ExecStart` e rode `systemctl --user enable --now uso-ia.timer`.
 
 ## Limites
 
