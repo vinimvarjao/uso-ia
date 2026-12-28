@@ -86,6 +86,7 @@ def contextos(execucoes):
             if abs(quando(perto["inicio"]) - quando(r["serie"][0][0])) < 180:
                 e = perto
         if e:
+            r["partes"] = contexto.partes(arq, "codex" if eh_codex else "claude", r["agora"])
             saida.append({"id": sid, "quem": e["quem"], "tarefa": e["tarefa"], "gatilho": e["gatilho"], **r})
     return saida
 

@@ -214,9 +214,36 @@ function curva(c) {
     <div class="eixo fraco"><span>${quando(t0)}</span><span>${quando(c.ultimo)}</span></div>`;
 }
 
+// Barras do que ocupa o contexto (estimativa feita pelos coletores).
+function ocupantes(partes, total) {
+  const max = partes[0]?.[1] || 1, resto = partes.slice(8).reduce((s, p) => s + p[1], 0);
+  return [...partes.slice(0, 8), ...(resto ? [['Demais', resto]] : [])]
+    .map(([nome, v]) => `<div class="sub">${item(esc(nome), '', v, total)}<div class="barra"><i style="width:${Math.min(100, v / max * 100)}%;background:var(--s1)"></i></div></div>`).join('');
+}
+
+function maioresOcupantes(lista) {
+  const soma = new Map();
+  for (const c of lista) for (const [nome, v] of c.partes || []) soma.set(nome, (soma.get(nome) || 0) + v);
+  const partes = [...soma].sort((a, b) => b[1] - a[1]);
+  $('#ocupantes').innerHTML = partes.length ? `<h3>O que mais ocupa, somando ${lista.length > 1 ? `os ${lista.length} chats` : 'o único chat'}</h3>${ocupantes(partes, partes.reduce((s, p) => s + p[1], 0))}` : '';
+}
+
+// Preenche o seletor com as pastas e agentes do período e devolve o escolhido ('' = todos).
+function seletorProjeto(lista) {
+  const nomes = new Map(lista.map(c => [chaveQuem(c), c.origem === 'pc' ? `${pasta(c.quem)} (PC)` : `${c.quem} (agentes.chat)`]));
+  const s = $('#projeto'), antes = s.value;
+  s.innerHTML = '<option value="">Todos</option>' + [...nomes].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+    .map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  s.value = nomes.has(antes) ? antes : '';
+  return s.value;
+}
+
 function listaContexto() {
   const dias = new Set(diasDoPeriodo());
-  const lista = contextos.filter(c => daOrigem(c) && dias.has(diaDe(c.ultimo))).sort((a, b) => b.agora - a.agora);
+  const noPeriodo = contextos.filter(c => daOrigem(c) && dias.has(diaDe(c.ultimo))).sort((a, b) => b.agora - a.agora);
+  const escolhido = seletorProjeto(noPeriodo);
+  const lista = escolhido ? noPeriodo.filter(c => chaveQuem(c) === escolhido) : noPeriodo;
+  maioresOcupantes(lista);
   const max = lista[0]?.agora || 1, vistos = todosContextos ? lista : lista.slice(0, 10);
   const abertos = new Set([...document.querySelectorAll('#contexto details[open]')].map(d => d.dataset.k));
   $('#contexto').innerHTML = vistos.map(c => {
@@ -226,7 +253,7 @@ function listaContexto() {
       <div class="item"><span class="nome">${esc(c.tarefa)}</span><span><strong>${fmt(c.agora)}</strong></span></div>
       <div class="meta">${onde(c)}<span>última atividade ${quando(c.ultimo)}</span>${ramo(c)}${c.agora >= GRANDE ? '<span class="aviso">Grande: vale começar um chat novo</span>' : ''}</div>
       <div class="barra"><i style="width:${c.agora / max * 100}%;background:${c.agora >= GRANDE ? 'var(--alerta)' : 'var(--s1)'}"></i></div></summary>
-      <div class="dentro"><p class="fraco">Pico de ${fmt(c.pico)}. ${resumido}${janela}</p>${curva(c)}</div></details>`;
+      <div class="dentro"><p class="fraco">Pico de ${fmt(c.pico)}. ${resumido}${janela}</p>${curva(c)}${c.partes ? `<h4>O que ocupa o contexto agora</h4>${ocupantes(c.partes, c.agora)}` : ''}</div></details>`;
   }).join('') + (lista.length > vistos.length ? `<button class="mais">Ver os outros ${lista.length - vistos.length} chats</button>` : '')
     || '<p class="fraco">Nenhum chat com atividade nesse período.</p>';
 }
@@ -278,6 +305,7 @@ for (const id of ['de', 'ate']) {
   $('#' + id).max = diaDe(Date.now());
   $('#' + id).addEventListener('change', e => { estado[id] = e.target.value; desenha(); });
 }
+$('#projeto').addEventListener('change', () => { todosContextos = false; listaContexto(); });
 $('#cache').addEventListener('change', e => { estado.cache = e.target.checked; desenha(); });
 let largura = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== largura) { largura = innerWidth; desenha(); } });

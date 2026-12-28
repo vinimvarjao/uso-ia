@@ -193,6 +193,7 @@ def contextos(meta, app):
         herdados = {u for u, _ in contexto.claude(principais[pai])[1]} if pai in principais else ()
         r = contexto.resumo(*ler(arq), herdados=herdados)
         if r:
+            r["partes"] = contexto.partes(arq, ferramenta, r["agora"])
             projeto, titulo = meta.get(sid, (None, None))
             saida.append({"id": sid, "quem": projeto or ferramenta, "tarefa": nome or titulo, "ramoDe": origem, **r})
     return saida

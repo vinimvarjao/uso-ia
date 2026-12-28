@@ -5,7 +5,7 @@ Painel privado que junta, numa tela só, o uso dos seus planos de IA: o que roda
 - Quanto resta de cada plano (janelas de 5 horas e da semana) e quanto veio de outras fontes.
 - O que saiu do normal: rotina, agente ou pasta que passou do dobro do próprio costume.
 - Tokens por dia e quem mais gasta: por agente ou pasta, tarefa, plano e modelo.
-- Quanto cada chat está carregando de contexto, e como isso cresceu.
+- Quanto cada chat está carregando de contexto, como isso cresceu e o que mais ocupa (estimativa por ferramenta, arquivos, mensagens e instruções), no geral, por pasta ou agente e por chat.
 
 Sem dependências no servidor além do Docker e do Python 3. Feito para uma instalação pessoal; testado em Linux (PC e servidor).
 
