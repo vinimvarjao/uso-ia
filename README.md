@@ -29,7 +29,7 @@ No servidor (o mesmo do agentes.chat):
 1. Copie o projeto para `/opt/uso-ia` e crie as pastas `www/data` e `auth`.
 2. Copie `config.exemplo.json` para `config.json`. Ajuste `banco` (começo do nome do container do Postgres), `runner` e `planos` (ordem das cores, com os nomes das suas contas sem o final "(VPS)" ou "(PC)").
 3. Defina a senha: `sh senha.sh`, como root, em um terminal.
-4. Suba o `compose.yaml` e aponte um domínio com HTTPS para a porta 80 do serviço (o cookie de sessão exige HTTPS). Na Coolify, crie uma Application a partir do repositório, com o build pack Docker Compose, e cadastre o webhook no GitHub para publicar a cada push. O exportador não vai na imagem: quando ele mudar, rode `git -C /opt/uso-ia pull`.
+4. Suba o `compose.yaml` e aponte um domínio com HTTPS para a porta 80 do serviço (o cookie de sessão exige HTTPS). Na Coolify, crie uma Application a partir do repositório, pelo GitHub App dela, com o build pack Docker Compose: cada push na `main` publica sozinho. O exportador não vai na imagem: quando ele mudar, rode `git -C /opt/uso-ia pull`.
 5. Agende o exportador, em `/etc/cron.d/uso-ia`:
    ```
    */10 * * * * root /usr/bin/python3 -I /opt/uso-ia/exportar_vps.py >>/var/log/uso-ia.log 2>&1
