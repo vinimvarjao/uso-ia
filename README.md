@@ -20,7 +20,7 @@ Sem dependências no servidor além do Docker e do Python 3. Feito para uma inst
 | `app/server.py` | servidor | página com login (Python 3.12, sessão de 30 dias) e o endereço `/mcp` |
 | `app/mcp.py` | servidor | as ferramentas do MCP, com as mesmas contas da página |
 
-Do computador sobem tokens, modelo, nome da pasta e título de cada sessão. O texto das conversas não sai dele.
+Do computador sobem tokens, modelo, nome da pasta, título de cada sessão e o percentual usado de cada conta do Claude Code e do Codex (lido pelo `/usage` e pelo `codex app-server`, sem gastar tokens). O texto das conversas não sai dele.
 
 **Atenção:** `www/data/` tem os títulos dos seus chats. Está no `.gitignore`; não publique.
 

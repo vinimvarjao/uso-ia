@@ -331,6 +331,7 @@ async function carrega() {
   historico = hist || [];
   atividade = [...(ag?.atividade || []), ...(pc?.atividade || [])];
   pcAte = pc ? new Date(pc.geradoEm).getTime() : 0;
+  contas = [...(ag?.contas || []), ...(pc?.contas || [])];
   linhas = [];
   const nomes = new Set([...(ag?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
   PLANOS = [...[...nomes].slice(0, 7), 'Outros'];
@@ -338,7 +339,6 @@ async function carrega() {
     linhas.push({...l, origem, rotina: origem === 'agentes' && !!l.tarefa, dia: diaDe(l.at), plano: planoDe(l.conta),
       quem: l.quem || 'sem agente', tarefa: l.tarefa || (origem === 'pc' ? 'Sessão sem título' : GATILHO[l.gatilho] || 'Outros')});
   }
-  contas = ag?.contas || [];
   contextos = [];
   for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const c of d?.contextos || [])
     contextos.push({...c, origem, quem: c.quem || 'sem agente', tarefa: c.tarefa || (origem === 'pc' ? 'Sessão sem título' : GATILHO[c.gatilho] || 'Outros')});

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Roda no PC. Junta o uso local (ccusage) e envia só números, projeto e título à VPS."""
-import datetime, glob, json, os, subprocess, sys
+import datetime, glob, json, os, shutil, subprocess, sys, threading
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # o -I tira a pasta do script do caminho
@@ -188,6 +188,68 @@ def atividade():
         trechos += [{"conta": conta, "de": iso(a), "ate": iso(b)} for a, b in juntos]
     return trechos
 
+def leitura(conta, lido, janelas):
+    # Mesmo formato de hora do agentes.chat: a página compara as duas como texto.
+    return {"conta": conta, "uso": {"at": lido.isoformat(timespec="milliseconds").replace("+00:00", "Z"), "windows": janelas}}
+
+def limites_codex():
+    """Percentual do plano no Codex, pelo app-server dele: uma consulta, sem chamar o modelo."""
+    binario = os.path.expanduser(CONFIG.get("codex") or shutil.which("codex") or "/usr/lib/chatgpt/resources/codex")
+    if not os.path.exists(binario):
+        return []
+    pedidos = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "uso-ia", "version": "1"}}},
+               {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"}]
+    try:
+        with subprocess.Popen([binario, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True, cwd=AQUI) as p:
+            prazo = threading.Timer(60, p.kill)
+            prazo.start()
+            try:
+                p.stdin.write("".join(json.dumps(m) + "\n" for m in pedidos))
+                p.stdin.flush()
+                resposta = next((d for d in map(json.loads, p.stdout) if d.get("id") == 2), {})
+            finally:
+                prazo.cancel()
+                p.kill()
+        limites = resposta["result"]["rateLimits"]
+        tipos = {300: "five_hour", 10080: "seven_day"}
+        janelas = [{"kind": tipos[w["windowDurationMins"]], "usedPercent": round(w["usedPercent"]),
+                    "resetsAt": datetime.datetime.fromtimestamp(w["resetsAt"], datetime.timezone.utc).isoformat() if w.get("resetsAt") else None}
+                   for w in (limites.get("primary"), limites.get("secondary")) if w and w.get("windowDurationMins") in tipos]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"Sem leitura nova de {CONTAS['codex']}: {type(e).__name__}", file=sys.stderr)
+        return []
+    return [leitura(CONTAS["codex"], datetime.datetime.now(datetime.timezone.utc), janelas)] if janelas else []
+
+def limites():
+    """Percentual do plano de cada pasta do Claude Code.
+
+    O /usage não chama o modelo: só busca o percentual e o Claude Code o guarda no .claude.json. Sobem daqui
+    apenas percentual, renovação e hora da leitura. Se o comando falhar, vale a última leitura guardada.
+    """
+    binario = os.path.expanduser(CONFIG.get("claude") or "~/.local/bin/claude")
+    padrao = os.path.expanduser("~/.claude")
+    saida = []
+    for base, conta in CLAUDES.items():
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+        if base != padrao:  # na pasta padrão o .claude.json fica fora dela, e definir a variável mudaria isso
+            env["CLAUDE_CONFIG_DIR"] = base
+        try:
+            subprocess.run([binario, "-p", "/usage", "--no-session-persistence"], env=env, cwd=AQUI,
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=60, check=True)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"Sem leitura nova de {conta}: {type(e).__name__}", file=sys.stderr)
+        try:
+            with open(os.path.expanduser("~/.claude.json") if base == padrao else os.path.join(base, ".claude.json")) as f:
+                cache = json.load(f)["cachedUsageUtilization"]
+            lido = datetime.datetime.fromtimestamp(cache["fetchedAtMs"] / 1000, datetime.timezone.utc)
+            janelas = [{"kind": k, "usedPercent": round(w["utilization"]), "resetsAt": w.get("resets_at")}
+                       for k in ("five_hour", "seven_day") if (w := cache["utilization"].get(k))]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        saida.append(leitura(conta, lido, janelas))
+    return saida + limites_codex()
+
 def contextos(meta, app):
     corte = (datetime.datetime.now() - datetime.timedelta(days=DIAS)).timestamp()
     principais = {os.path.basename(a)[:-6]: a for a in registros("*", "*.jsonl")}
@@ -231,7 +293,7 @@ def main():
                 linha(s["agent"], s["period"], dia, m["modelName"],
                       m.get("inputTokens", 0) + m.get("outputTokens", 0) + m.get("cacheCreationTokens", 0),
                       m.get("cacheReadTokens", 0))
-    dados = {"raiz": RAIZ, "linhas": linhas, "atividade": atividade(), "contextos": contextos(meta, app), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    dados = {"raiz": RAIZ, "linhas": linhas, "atividade": atividade(), "contextos": contextos(meta, app), "contas": limites(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     texto = json.dumps(dados, ensure_ascii=False)
     if len(sys.argv) > 1:
         open(sys.argv[1], "w").write(texto)

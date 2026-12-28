@@ -55,7 +55,7 @@ class Dados:
         ag, pc = le("agentes.json") or {}, le("pc.json") or {}
         self.historico = le("historico.json") or []
         self.gerado = {"agentes.chat": ag.get("geradoEm"), "pc": pc.get("geradoEm")}
-        self.contas = ag.get("contas") or []
+        self.contas = (ag.get("contas") or []) + (pc.get("contas") or [])
         self.atividade = (ag.get("atividade") or []) + (pc.get("atividade") or [])
         self.pc_ate = instante(pc["geradoEm"]) if pc.get("geradoEm") else None
         nomes = dict.fromkeys((ag.get("planos") or []) + [sem_origem(c["conta"]) for c in self.contas])
