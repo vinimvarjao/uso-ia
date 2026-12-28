@@ -35,14 +35,6 @@ No servidor (o mesmo do agentes.chat):
    */10 * * * * root /usr/bin/python3 -I /opt/uso-ia/exportar_vps.py >>/var/log/uso-ia.log 2>&1
    ```
 
-Para o servidor se atualizar sozinho a cada push, faça de `/opt/uso-ia` um clone do repositório e agende, em `/etc/cron.d/uso-ia-deploy` (o serviço só é reiniciado quando `app/` muda):
-
-```
-*/5 * * * * root { cd /opt/uso-ia && antes=$(git rev-parse HEAD) && git pull -q --ff-only && { git diff --quiet $antes HEAD -- app || docker restart $(docker ps -qf name=uso-ia); }; } >>/var/log/uso-ia.log 2>&1
-```
-
-O exportador roda como root a partir dessa pasta: quem puder publicar no repositório passa a mandar no servidor.
-
 No computador:
 
 1. Instale o ccusage: `npm i --prefix ~/.local/share/uso-ia ccusage@20.1.5`.
