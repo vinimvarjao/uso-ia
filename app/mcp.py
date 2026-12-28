@@ -331,7 +331,7 @@ def orcamento(d, a):
         margem, kind, j = min(margens, key=lambda m: m[0])
         semana = x["janelas"].get("seven_day") or {}
         idade = round((agora() - instante(x["lido"])).total_seconds() / 60) if x["lido"] else None
-        usa = [{"id": e["id"], "nome": e["nome"], "onde": e.get("onde")} for e in d.executores if d.plano(e["conta"]) == p]
+        usa = [{"ferramenta": e.get("ferramenta"), "como": e.get("como")} for e in d.executores if d.plano(e.get("conta")) == p]
         nome = "5 horas" if kind == "five_hour" else "semana"
         if margem <= 0:
             situacao, motivo = "parar", f"A janela de {nome} já chegou ao teto de {teto}%."
@@ -460,7 +460,7 @@ FERRAMENTAS = [
     ("uso_orcamento", "Onde dá para trabalhar", orcamento,
      {"conta": texto("Parte do nome da conta ou do plano. Padrão: todas."),
       "reserva_percent": {"type": "integer", "minimum": 0, "maximum": 90, "description": "Quanto deixar livre em cada conta. Padrão: o configurado (20)."}}, [],
-     "Consulte antes de abrir agentes: qual conta usar, por qual executor do T3 Code, quanto ainda pode gastar sem passar do teto e quais evitar."),
+     "Para qualquer orquestrador, antes de abrir agentes: qual conta usar, com qual linha de comando, quanto ainda pode gastar sem passar do teto e quais evitar."),
     ("uso_anomalias", "Fora do normal", anomalias, {}, [],
      "Rotinas, agentes e pastas que gastaram mais que o dobro do próprio costume."),
     ("uso_ranking", "Quem mais gasta", ranking_de_uso,

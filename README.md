@@ -21,7 +21,7 @@ Sem dependências no servidor além do Docker e do Python 3. Feito para uma inst
 | `app/server.py` | servidor | página com login (Python 3.12, sessão de 30 dias) e o endereço `/mcp` |
 | `app/mcp.py` | servidor | as ferramentas do MCP, com as mesmas contas da página |
 
-A cada 5 minutos, `coletar_pc.py --leituras` (`uso-ia-leituras.timer`) lê só o percentual, anota em `~/.local/share/uso-ia/leituras.jsonl` e envia a última leitura. Vão junto os nomes dos executores do T3 Code com a conta de cada um e a reserva de cada conta (`reserva_percent` e `reservas` no `config.json`, padrão 20%), usados pelo `uso_orcamento`. A reserva é um aviso ao orquestrador, não uma trava.
+A cada 5 minutos, `coletar_pc.py --leituras` (`uso-ia-leituras.timer`) lê só o percentual, anota em `~/.local/share/uso-ia/leituras.jsonl` e envia a última leitura. Vão junto as linhas de comando do PC (Claude Code e Codex) com a conta de cada uma e a reserva de cada conta (`reserva_percent` e `reservas` no `config.json`, padrão 20%), usados pelo `uso_orcamento`. A reserva é um aviso ao orquestrador, não uma trava.
 
 Do computador sobem tokens, modelo, nome da pasta, título de cada sessão e o percentual usado de cada conta do Claude Code e do Codex (lido pelo `/usage` e pelo `codex app-server`, sem gastar tokens). O texto das conversas não sai dele.
 
@@ -55,7 +55,7 @@ Fica em `https://SEU_DOMINIO/mcp` (HTTP, sem sessão) e só lê os arquivos de `
 |---|---|
 | `uso_resumo` | totais do período, comparação com o anterior, por origem, plano, modelo e dia |
 | `uso_planos` | por conta e janela (atual e anterior): quanto resta, ritmo, uso interno e externo, maiores gastos e folga |
-| `uso_orcamento` | para orquestrar: em qual conta e executor trabalhar, quanto pode gastar sem passar da reserva e quais evitar |
+| `uso_orcamento` | para orquestrar: em qual conta e linha de comando trabalhar, quanto pode gastar sem passar da reserva e quais evitar |
 | `uso_anomalias` | o que passou do dobro do próprio costume |
 | `uso_ranking` | maiores gastos por agente ou pasta, tarefa, plano, modelo, dia ou origem |
 | `uso_contextos` | tamanho do contexto dos chats e o que mais ocupa |

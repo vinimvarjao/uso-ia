@@ -315,20 +315,16 @@ def contextos(meta, app):
     return saida
 
 def executores():
-    """Com o que o T3 Code pode trabalhar neste PC e de qual conta cada um gasta. Só nomes, nada de chaves."""
-    try:
-        with open(os.path.expanduser(CONFIG.get("t3") or "~/.t3/userdata/settings.json")) as f:
-            instancias = json.load(f).get("providerInstances") or {}
-    except (OSError, ValueError, AttributeError):
-        return []
-    saida = []
-    for ident, i in instancias.items():
-        driver, cfg = i.get("driver"), i.get("config") or {}
-        if i.get("enabled") is False or driver not in ("claudeAgent", "codex"):
-            continue
-        conta = CONTAS["codex"] if driver == "codex" else CLAUDES.get(os.path.expanduser(cfg.get("homePath") or "~/.claude"))
-        if conta:
-            saida.append({"id": ident, "nome": i.get("displayName") or ident, "onde": "T3 Code (PC)", "conta": conta})
+    """As linhas de comando deste PC e de qual conta cada uma gasta, para qualquer orquestrador usar.
+
+    Só a ferramenta, a pasta de configuração e o nome da conta, nada de chaves.
+    """
+    padrao, casa = os.path.expanduser("~/.claude"), os.path.expanduser("~")
+    saida = [{"ferramenta": "Claude Code", "conta": conta,
+              "como": "claude" if base == padrao else "CLAUDE_CONFIG_DIR=" + base.replace(casa, "~", 1) + " claude"}
+             for base, conta in CLAUDES.items() if os.path.isdir(base)]
+    if os.path.isdir(os.path.expanduser("~/.codex")):
+        saida.append({"ferramenta": "Codex", "conta": CONTAS["codex"], "como": "codex"})
     return saida
 
 def envia(nome, texto):
