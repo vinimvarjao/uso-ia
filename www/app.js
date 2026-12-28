@@ -74,10 +74,10 @@ function limites() {
     for (const w of uso.windows) {
       if (w.kind !== 'five_hour' && w.kind !== 'seven_day') continue;
       const total = w.kind === 'five_hour' ? 5 * 36e5 : 7 * 864e5, fim = new Date(w.resetsAt).getTime(), agora = Date.now();
-      const venceu = fim <= agora, usado = venceu ? 0 : w.usedPercent, passou = venceu ? 0 : Math.min(1, Math.max(0, 1 - (fim - agora) / total));
+      const parada = !w.resetsAt, venceu = fim <= agora, usado = venceu ? 0 : w.usedPercent, passou = venceu || parada ? 0 : Math.min(1, Math.max(0, 1 - (fim - agora) / total));
       const acaba = passou > .1 && usado > 20 && usado < 100 && usado / 100 > passou ? fim - total + passou * total * 100 / usado : 0;
       const nivel = usado >= 100 ? 'alerta' : acaba || usado >= 90 ? 'atencao' : '';
-      janelas[w.kind] = {plano, kind: w.kind, fim, venceu, usado, passou, acaba, nivel};
+      janelas[w.kind] = {plano, kind: w.kind, fim, parada, venceu, usado, passou, acaba, nivel};
     }
     return {plano, lido: uso.at, janelas};
   });
@@ -106,10 +106,10 @@ function resumo(lista) {
 function janela(j, nome) {
   if (!j) return `<div class="janela"><div class="valor"><span>${nome}</span><strong class="fraco">sem limite</strong></div><div class="trilho" aria-hidden="true"></div></div>`;
   const falta = j.fim - Date.now();
-  const renova = j.venceu ? 'já renovou' : falta < 36e5 ? `renova em ${Math.max(1, Math.round(falta / 6e4))} min` : `renova ${momento(j.fim)}`;
+  const renova = j.parada ? 'começa no próximo uso' : j.venceu ? 'já renovou' : falta < 36e5 ? `renova em ${Math.max(1, Math.round(falta / 6e4))} min` : `renova ${momento(j.fim)}`;
   const aviso = j.usado >= 100 ? 'Limite atingido' : j.acaba ? `Acaba ${momento(j.acaba)} neste ritmo` : '';
   return `<div class="janela"><div class="valor"><span>${nome}</span><strong class="${j.nivel}">${Math.max(0, 100 - j.usado)}% livre</strong></div>
-    <div class="trilho" role="img" aria-label="${j.usado}% usado, ${Math.round(j.passou * 100)}% do período passou"><i class="${j.nivel}" style="width:${Math.min(100, j.usado)}%"></i>${j.venceu ? '' : `<b style="left:${j.passou * 100}%"></b>`}</div>
+    <div class="trilho" role="img" aria-label="${j.usado}% usado, ${Math.round(j.passou * 100)}% do período passou"><i class="${j.nivel}" style="width:${Math.min(100, j.usado)}%"></i>${j.venceu || j.parada ? '' : `<b style="left:${j.passou * 100}%"></b>`}</div>
     <div>${renova}</div>${aviso ? `<div class="aviso-ritmo ${j.nivel}">${aviso}</div>` : ''}</div>`;
 }
 

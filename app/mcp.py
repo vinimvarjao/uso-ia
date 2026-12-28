@@ -197,14 +197,14 @@ def planos(d, a):
             if w["kind"] not in ("five_hour", "seven_day"):
                 continue
             total = datetime.timedelta(hours=5) if w["kind"] == "five_hour" else datetime.timedelta(days=7)
-            fim = instante(w["resetsAt"])
-            venceu = fim <= agora()
+            fim = instante(w["resetsAt"]) if w.get("resetsAt") else None  # sem renovação: a janela nem começou
+            venceu = bool(fim) and fim <= agora()
             usado = 0 if venceu else w["usedPercent"]
-            passou = 0 if venceu else min(1, max(0, 1 - (fim - agora()) / total))
+            passou = 0 if venceu or not fim else min(1, max(0, 1 - (fim - agora()) / total))
             j = {"janela": "5 horas" if w["kind"] == "five_hour" else "semana", "usado_percent": usado,
                  "livre_percent": max(0, 100 - usado), "periodo_decorrido_percent": round(passou * 100),
-                 "renova": None if venceu else fim.astimezone(FUSO).isoformat(timespec="minutes"), "ja_renovou_sem_nova_leitura": venceu}
-            if not venceu and usado:
+                 "renova": None if venceu or not fim else fim.astimezone(FUSO).isoformat(timespec="minutes"), "ja_renovou_sem_nova_leitura": venceu}
+            if fim and not venceu and usado:
                 j["divisao_percent"] = divide(d, p, w["kind"], fim, usado)
             if usado >= 100:
                 j["aviso"] = "Limite atingido."

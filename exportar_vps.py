@@ -124,7 +124,7 @@ def anota_limites(arquivo, contas):
         uso = c.get("uso") or {}
         for w in uso.get("windows") or []:
             chave = (c["conta"], w["kind"], uso.get("at"))
-            if uso.get("at") and chave not in vistas:
+            if uso.get("at") and w.get("resetsAt") and chave not in vistas:  # sem renovação: a janela nem começou
                 historico.append({"conta": c["conta"], "janela": w["kind"], "at": uso["at"],
                                   "usado": w["usedPercent"], "renova": w["resetsAt"]})
     corte = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)).isoformat()

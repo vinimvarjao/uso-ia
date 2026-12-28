@@ -6,6 +6,7 @@
     "claude": "Claude (PC)",
     "codex": "ChatGPT (PC)"
   },
+  "pastas_claude": {},
 
   "banco": "postgres",
   "runner": "/home/agentes/.agentes-runner/accounts",

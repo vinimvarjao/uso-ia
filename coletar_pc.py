@@ -22,6 +22,13 @@ RAIZ = CONFIG.get("pasta_projetos", "Developer")  # pasta que junta os projetos,
 # Conta de cada ferramenta neste PC, no formato "Nome do plano (PC)".
 CONTAS = {f: f"{f} (PC)" for f in ("claude", "codex", "opencode", "gemini", "antigravity")} | CONFIG.get("contas_pc", {})
 
+# Pastas do Claude Code e a conta de cada uma. Quem usa outra conta com CLAUDE_CONFIG_DIR acrescenta em "pastas_claude".
+CLAUDES = {os.path.expanduser(p): c for p, c in ({"~/.claude": CONTAS["claude"]} | CONFIG.get("pastas_claude", {})).items()}
+
+def registros(*partes):
+    """Arquivos de todas as pastas do Claude Code."""
+    return [a for base in CLAUDES for a in glob.glob(os.path.join(base, "projects", *partes), recursive=True)]
+
 def projeto_de(cwd):
     if not cwd:
         return "sem projeto"
@@ -37,7 +44,7 @@ def projeto_de(cwd):
 def metadados():
     """id de sessão -> (projeto, título)."""
     meta = {}
-    for arq in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
+    for arq in registros("*", "*.jsonl"):
         cwd = titulo = None
         with open(arq, errors="ignore") as f:
             for linha in f:
@@ -66,7 +73,7 @@ def metadados():
 def do_app():
     """O app do Claude sabe o título de cada sessão e de qual ela foi ramificada."""
     sessoes = {}
-    for arq in glob.glob(os.path.expanduser("~/.config/Claude/claude-code-sessions/*/*/local_*.json")):
+    for arq in glob.glob(os.path.expanduser("~/.config/Claude*/claude-code-sessions/*/*/local_*.json")):
         try:
             with open(arq) as f:
                 d = json.load(f)
@@ -85,9 +92,11 @@ def claude(app, primeiro_dia):
     Uma ramificação copia as mensagens do chat de origem para o arquivo dela. Cada mensagem conta
     uma vez só, na sessão de origem. (O ccusage também conta uma vez, mas podia dar à ramificação.)
     """
-    base = os.path.expanduser("~/.claude/projects")
-    arquivos = glob.glob(base + "/**/*.jsonl", recursive=True)
-    sessao_de = lambda arq: os.path.relpath(arq, base).split(os.sep)[1].removesuffix(".jsonl")
+    conta_de = {arq: (base, conta) for base, conta in CLAUDES.items()
+                for arq in glob.glob(base + "/projects/**/*.jsonl", recursive=True)}
+    arquivos = list(conta_de)
+    partes_de = lambda arq: os.path.relpath(arq, conta_de[arq][0] + "/projects").split(os.sep)
+    sessao_de = lambda arq: partes_de(arq)[1].removesuffix(".jsonl")
     # O arquivo da origem é o mais antigo (subagentes seguem a data da sessão deles).
     nasceu = {}
     for arq in arquivos:
@@ -98,7 +107,7 @@ def claude(app, primeiro_dia):
     nascimento = {}
     for linha in saida.splitlines():
         quando, arq = linha.split("\t", 1)
-        if os.path.dirname(os.path.dirname(arq)) == base:
+        if len(partes_de(arq)) == 2:
             nascimento[sessao_de(arq)] = int(quando)
 
     def geracoes(sid):
@@ -108,7 +117,7 @@ def claude(app, primeiro_dia):
             sid, n = app[sid][2], n + 1
         return n
 
-    mensagens = {}  # id -> [ordem, sessão, dia, modelo, entrada, saída, gravado, lido]
+    mensagens = {}  # id -> [ordem, conta, sessão, dia, modelo, entrada, saída, gravado, lido]
     fuso = datetime.timezone(datetime.timedelta(hours=-3))
     for arq in arquivos:
         sid = sessao_de(arq)
@@ -129,16 +138,16 @@ def claude(app, primeiro_dia):
                 valores = [u.get(k) or 0 for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")]
                 antes = mensagens.get(m["id"])
                 if antes is None or ordem < antes[0]:
-                    mensagens[m["id"]] = [ordem, sid, dia, m.get("model"), *valores]
+                    mensagens[m["id"]] = [ordem, conta_de[arq][1], sid, dia, m.get("model"), *valores]
                 elif ordem == antes[0]:  # a mesma resposta aparece várias vezes enquanto é gerada
-                    antes[4:] = map(max, antes[4:], valores)
+                    antes[5:] = map(max, antes[5:], valores)
     total = {}
-    for _, sid, dia, modelo, entrada, saiu, gravado, lido in mensagens.values():
+    for _, conta, sid, dia, modelo, entrada, saiu, gravado, lido in mensagens.values():
         if dia >= primeiro_dia:
-            t = total.setdefault((sid, dia, modelo), [0, 0])
+            t = total.setdefault((conta, sid, dia, modelo), [0, 0])
             t[0] += entrada + saiu + gravado
             t[1] += lido
-    return [(sid, dia, modelo, n, c) for (sid, dia, modelo), (n, c) in total.items() if n or c]
+    return [(conta, sid, dia, modelo, n, c) for (conta, sid, dia, modelo), (n, c) in total.items() if n or c]
 
 def ccusage(dia):
     # O serviço do systemd não herda o PATH do terminal: com Node por fnm ou nvm, informe a pasta em "node".
@@ -151,12 +160,12 @@ def ccusage(dia):
 def atividade():
     """Trechos em que o Claude Code ou o Codex deste PC estavam gerando (últimos 8 dias)."""
     corte = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=8)).timestamp()
-    fontes = {"claude": ("~/.claude/projects/**/*.jsonl", '"usage"'),
-              "codex": ("~/.codex/sessions/**/*.jsonl", '"timestamp"')}
+    fontes = [(conta, base + "/projects/**/*.jsonl", '"usage"') for base, conta in CLAUDES.items()]
+    fontes.append((CONTAS["codex"], os.path.expanduser("~/.codex/sessions/**/*.jsonl"), '"timestamp"'))
     trechos = []
-    for ferramenta, (padrao, marca) in fontes.items():
+    for conta, padrao, marca in fontes:
         instantes = []
-        for arq in glob.glob(os.path.expanduser(padrao), recursive=True):
+        for arq in glob.glob(padrao, recursive=True):
             if os.path.getmtime(arq) < corte:
                 continue
             with open(arq, errors="ignore") as f:
@@ -176,12 +185,12 @@ def atividade():
             else:
                 juntos.append([t, t])
         iso = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat()
-        trechos += [{"conta": CONTAS[ferramenta], "de": iso(a), "ate": iso(b)} for a, b in juntos]
+        trechos += [{"conta": conta, "de": iso(a), "ate": iso(b)} for a, b in juntos]
     return trechos
 
 def contextos(meta, app):
     corte = (datetime.datetime.now() - datetime.timedelta(days=DIAS)).timestamp()
-    principais = {os.path.basename(a)[:-6]: a for a in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl"))}
+    principais = {os.path.basename(a)[:-6]: a for a in registros("*", "*.jsonl")}
     codex = os.path.expanduser("~/.codex/sessions")
     saida = []
     fontes = [(sid, arq, contexto.claude, "claude") for sid, arq in principais.items()]
@@ -204,15 +213,15 @@ def main():
     linhas = []
     app = do_app()
 
-    def linha(ferramenta, sid, dia, modelo, novo, cache):
+    def linha(ferramenta, sid, dia, modelo, novo, cache, conta=None):
         projeto, titulo = meta.get(sid, (None, None))
         nome, origem, _ = app.get(sid, (None, None, None))
-        linhas.append({"at": dia + "T12:00:00-03:00", "conta": CONTAS.get(ferramenta, ferramenta + " (PC)"),
+        linhas.append({"at": dia + "T12:00:00-03:00", "conta": conta or CONTAS.get(ferramenta, ferramenta + " (PC)"),
                        "ferramenta": ferramenta, "quem": projeto or ferramenta, "tarefa": nome or titulo,
                        "ramoDe": origem, "id": sid, "modelo": modelo, "novo": novo, "cache": cache})
 
-    for sid, dia, modelo, novo, cache in claude(app, (hoje - datetime.timedelta(days=DIAS - 1)).isoformat()):
-        linha("claude", sid, dia, modelo, novo, cache)
+    for conta, sid, dia, modelo, novo, cache in claude(app, (hoje - datetime.timedelta(days=DIAS - 1)).isoformat()):
+        linha("claude", sid, dia, modelo, novo, cache, conta)
     for i in range(DIAS):
         dia = (hoje - datetime.timedelta(days=i)).isoformat()
         for s in ccusage(dia):
