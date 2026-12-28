@@ -1,15 +1,11 @@
 services:
   uso-ia:
-    image: python:3.12-alpine
-    command: python3 /srv/app/server.py
-    user: "101:101"
+    build: .
     expose:
       - "80"
     restart: unless-stopped
     mem_limit: 96m
-    environment:
-      - PYTHONDONTWRITEBYTECODE=1
     volumes:
-      - /opt/uso-ia/www:/srv/www:ro
-      - /opt/uso-ia/app:/srv/app:ro
+      # Dados e senha ficam no servidor; o código vem na imagem.
+      - /opt/uso-ia/www/data:/srv/www/data:ro
       - /opt/uso-ia/auth:/srv/auth:ro
