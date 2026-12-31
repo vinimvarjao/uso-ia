@@ -55,7 +55,11 @@ def categoria(nome):
     return CATEGORIAS.get(nome, nome)
 
 
-TEXTOS = {'Conversa direta': 'Direct chat',
+TEXTOS = {"  {0}: {1}% usado, renova {2}": "  {0}: {1}% used, resets {2}",
+          "%d/%m %H:%M": "%m/%d %H:%M",
+          "sem data": "no date",
+          "\nNenhum plano encontrado neste computador.": "\nNo plan found on this computer.",
+          'Conversa direta': 'Direct chat',
  'Menção em grupo': 'Group mention',
  'Roteamento de mensagem': 'Message routing',
  'Para chegar até a renovação, gaste cerca de {0}% do ritmo atual.': 'To last until the reset, spend about {0}% of your current pace.',

@@ -436,9 +436,9 @@ def diagnostico():
         for w in c["uso"]["windows"]:
             nome = "5 horas" if w["kind"] == "five_hour" else "semana"
             volta = datetime.datetime.fromisoformat(w["resetsAt"].replace("Z", "+00:00")).astimezone() if w["resetsAt"] else None
-            print(f"  {nome}: {w['usedPercent']}% usado, renova {volta.strftime('%d/%m %H:%M') if volta else 'sem data'}")
+            print(T("  {0}: {1}% usado, renova {2}").format(nome, w['usedPercent'], volta.strftime(T('%d/%m %H:%M')) if volta else T('sem data')))
     for conta, motivo in d["falhas"].items():
         print(f"\n{conta}: SEM LEITURA. {motivo}")
     if not d["executores"]:
-        print("\nNenhum plano encontrado neste computador.")
+        print(T("\nNenhum plano encontrado neste computador."))
     return 0 if d["contas"] and not d["falhas"] else 1
