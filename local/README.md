@@ -27,7 +27,7 @@ py -3 local\painel.py
 
 (No Linux, `python3 local/painel.py`.) Na primeira vez pede um usuário e uma senha de 12 caracteres ou mais, guardados só neste computador. Abre `http://127.0.0.1:8790`, atualiza a cada 5 minutos e fecha com Ctrl+C ou fechando a janela. `--senha` troca a senha.
 
-Só o próprio computador alcança esse endereço. Fica de fora, nesta versão: bots do agentes.chat, OpenBot, Gemini e o limite dos planos deles.
+Só o próprio computador alcança esse endereço. Fica de fora, nesta versão: bots do agentes.chat, OpenBot, o gasto do Gemini e o limite dos planos dos bots. Do Gemini aparece só o limite (pelo `agy`).
 
 ### No celular
 
@@ -60,6 +60,7 @@ A leitura vale por 5 minutos; depois disso a consulta seguinte lê de novo (pode
 
 - **Claude:** `claude -p /usage`, que não chama o modelo, e o valor que o Claude Code guarda em `.claude.json`. Esse formato não é documentado.
 - **ChatGPT:** `codex app-server` (`account/rateLimits/read`), o programa do próprio Codex.
+- **Gemini:** `agy usage --json`, da Antigravity CLI 1.5.22 ou mais nova (versão antiga não é consultada, para não gastar cota). Usa o login do próprio `agy`; o formato não é documentado e não foi testado com uma conta real.
 - **GLM:** `GET /api/monitor/usage/quota/limit` na Z.ai (ou Zhipu), o endereço que o plugin oficial [glm-plan-usage](https://github.com/zai-org/zai-coding-plugins) usa. Não é uma API documentada e pode mudar.
 
 ## GLM

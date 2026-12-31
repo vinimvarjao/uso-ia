@@ -192,6 +192,44 @@ try:
     assert time.time() - inicio < 7, time.time() - inicio
     limites.PRAZO = 60
 
+    # Gemini pela agy: só o grupo do Gemini, a pior cota de cada janela; versão antiga não é consultada.
+    baldes = lambda resta, outro: [{"name": "Gemini", "buckets": [
+        {"id": "gemini-5h", "window": "5h", "remaining_fraction": resta, "reset_time": "2999-01-01T00:00:00Z"},
+        {"id": "gemini-argon-5h", "window": "5h", "remaining_fraction": 0.9, "reset_time": "2999-01-01T00:00:00Z"},
+        {"id": "3p-5h", "window": "5h", "remaining_fraction": outro},  # de outro modelo, no mesmo grupo
+        {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 1, "reset_time": "2999-01-02T00:00:00Z"},
+        {"id": "gemini-velho", "window": "weekly", "remaining_fraction": 0.1, "disabled": True}]},
+        {"name": "Claude e GPT", "buckets": [{"id": "3p-weekly", "window": "weekly", "remaining_fraction": outro}]}]
+    resposta = json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": baldes(0.25, 0)}}})
+    marca = os.path.join(CASA, "agy-consultado")
+
+    def agy_falso(nome, versao):
+        return falso(nome, f"""
+import sys
+if sys.argv[1:] == ["--version"]:
+    print({versao!r})
+else:
+    open({marca!r}, "w").close()
+    print("aviso qualquer")
+    print({resposta!r})
+""")
+
+    a = limites.coleta(cfg={"agy": agy_falso("agy-novo", "1.5.22")})
+    gemini = {w["kind"]: w for c in a["contas"] if c["conta"] == "Gemini" for w in c["uso"]["windows"]}
+    assert gemini["five_hour"]["usedPercent"] == 75 and gemini["seven_day"]["usedPercent"] == 0, (gemini, a["falhas"])
+    assert gemini["seven_day"]["resetsAt"] is None  # janela que nem começou
+    os.remove(marca)
+    a = limites.coleta(cfg={"agy": agy_falso("agy-velho", "1.5.15")})
+    assert "atualize" in a["falhas"]["Gemini"] and not os.path.exists(marca), a["falhas"]
+    for i, ruim in enumerate(("erro: precisa da 9.0.0\\nagy 1.5.15", "1.5.22 disponivel, instalado 1.5.15",
+                              "1.5.22-rc.1", "Update available: 1.5.22")):
+        a = limites.coleta(cfg={"agy": agy_falso(f"agy-duvida{i}", ruim)})
+        assert "atualize" in a["falhas"]["Gemini"] and not os.path.exists(marca), (ruim, a["falhas"])
+    resposta = json.dumps({"command": {"data": {"groups": baldes(0.2, 0.2)[1:]}}})
+    a = limites.coleta(cfg={"agy": agy_falso("agy-sem-gemini", "1.5.22")})
+    assert "Gemini" in a["falhas"] and not [c for c in a["contas"] if c["conta"] == "Gemini"], a
+    assert "Gemini" not in [e["conta"] for e in limites.coleta(cfg={})["executores"]]  # sem agy, nada muda
+
     # Endereço fora da lista nunca recebe a chave.
     limites.HOSTS_GLM = ("api.z.ai",)
     assert limites.chave_glm({}) is None

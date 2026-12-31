@@ -1,4 +1,4 @@
-"""Lê limite e renovação dos planos neste computador, sem servidor: Claude, ChatGPT (Codex) e GLM.
+"""Lê limite e renovação dos planos neste computador, sem servidor: Claude, ChatGPT (Codex), GLM e Gemini (agy).
 
 Só biblioteca padrão; Windows e Linux. Nada é gravado além do percentual, da hora de renovação e da linha de comando.
 """
@@ -21,6 +21,50 @@ def sem_casa(caminho):
     """Para mostrar na tela sem o nome do usuário."""
     inicio = os.path.expanduser("~")
     return "~" + caminho[len(inicio):] if caminho and caminho.startswith(inicio) else caminho
+
+
+def programa_agy(configurado=None):
+    achado = programa("agy", configurado)
+    if achado:
+        return achado
+    local = os.environ.get("LOCALAPPDATA")  # onde o instalador do Windows põe
+    caminho = os.path.join(local, "agy", "bin", "agy.exe") if local else ""
+    return caminho if os.path.isfile(caminho) else None
+
+
+def agy(conta, binario):
+    """`agy usage --json`, o comando de consumo da Antigravity CLI."""
+    if not binario:
+        raise LookupError("o comando agy não foi encontrado")
+    try:
+        codigo, texto = roda([binario, "--version"], 30, cwd=AQUI)
+        versao = re.fullmatch(r"\s*(\d+)\.(\d+)\.(\d+)\s*", texto)
+        # Em versão antiga o pedido de consumo vira um prompt e gasta cota. Como o OpenBot, só aceita
+        # a saída que é a versão pura; na dúvida (erro, texto a mais, sufixo), não roda.
+        if codigo or not versao or tuple(map(int, versao.groups())) < (1, 5, 22):
+            raise LookupError("atualize o agy para 1.5.22 ou mais novo (versão antiga não é consultada)")
+        _, texto = roda([binario, "usage", "--json"], cwd=AQUI)
+        resposta, _ = json.JSONDecoder().raw_decode(texto[max(0, texto.find("{")):])
+        grupos = resposta["command"]["data"]["groups"]
+        piores = {}
+        # A agy também tem cota de outros modelos (ids "3p-..."): conta só o item que é do Gemini.
+        for balde in (b for g in grupos for b in g.get("buckets") or []):
+            if not str(balde.get("id", "")).startswith("gemini-"):
+                continue
+            kind = {"5h": "five_hour", "weekly": "seven_day"}.get(balde.get("window"))
+            resta = balde.get("remaining_fraction")
+            if not kind or balde.get("disabled") or not isinstance(resta, (int, float)):
+                continue
+            usado = round((1 - min(1, max(0, resta))) * 100)
+            if kind not in piores or usado > piores[kind]["usedPercent"]:
+                piores[kind] = {"kind": kind, "usedPercent": usado, "resetsAt": balde.get("reset_time") if usado else None}
+    except (OSError, subprocess.SubprocessError) as e:
+        raise LookupError(f"o agy não respondeu ({type(e).__name__})") from None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise LookupError("o agy não informou o limite; confira se está logado (rode agy e /usage)") from None
+    if not piores:
+        raise LookupError("o agy não informou as janelas de 5 horas nem da semana")
+    return leitura(conta, agora(), list(piores.values()))
 
 
 def texto_de(caminho):
@@ -282,6 +326,9 @@ def fontes(cfg):
     binario_codex = programa("codex", cfg.get("codex"))
     if binario_codex or os.path.isdir(casa("~/.codex")):
         saida.append(("ChatGPT", "Codex", "codex", lambda: codex("ChatGPT", binario_codex)))
+    binario_agy = programa_agy(cfg.get("agy"))
+    if binario_agy:
+        saida.append(("Gemini", "Antigravity CLI", "agy", lambda: agy("Gemini", binario_agy)))
     if cfg.get("glm") or chave_glm(cfg):
         saida.append(("GLM", "Claude Code com GLM", (cfg.get("glm") or {}).get("comando", "claude glm"), lambda: glm("GLM", cfg)))
     return saida
@@ -377,6 +424,7 @@ def diagnostico():
     print(f"Python {sys.version.split()[0]} em {sys.platform}")
     print("claude:", versao(programa("claude", cfg.get("claude"))))
     print("codex: ", versao(programa("codex", cfg.get("codex"))))
+    print("agy:   ", versao(programa_agy(cfg.get("agy"))))
     achada = chave_glm(cfg)
     print("GLM:   ", f"chave encontrada em {achada[2]} ({urlsplit(achada[1]).hostname})" if achada else
           "chave não encontrada (em config.json, informe glm.perfil ou glm.script)")
