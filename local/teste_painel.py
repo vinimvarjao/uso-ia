@@ -1,5 +1,5 @@
 """Testa o painel local com uma pasta pessoal de mentira: coleta, senha, login e dados. Não toca nas contas reais."""
-import datetime, http.client, json, os, shutil, subprocess, sys, tempfile, time, urllib.parse
+import datetime, http.client, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.parse
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CASA = tempfile.mkdtemp(prefix="uso ia é ")
@@ -46,6 +46,11 @@ def registro_codex(sessao, dias, tokens):
 
 
 registro_codex("antiga", 20, 300)
+registro_codex("sem-hora", 1, 999)
+with open(os.path.join(CASA, ".codex", "sessions", "sem-hora.jsonl"), encoding="utf-8") as f:
+    ruim = re.sub(r'"timestamp":"[^"]*"', '"timestamp":null', f.read())
+with open(os.path.join(CASA, ".codex", "sessions", "sem-hora.jsonl"), "w", encoding="utf-8") as f:
+    f.write(ruim)  # um horário nulo não pode derrubar a coleta
 registro(".claude", "aaa", "claude-x", 100)
 registro(".claude-glm", "bbb", "glm-x", 200)
 servidor = None

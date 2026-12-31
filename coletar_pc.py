@@ -13,6 +13,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 CCUSAGE = os.path.expanduser("~/.local/share/uso-ia/node_modules/.bin/ccusage")
 FUSO = "America/Fortaleza"
 def instante_de(texto):
+    if not isinstance(texto, str):  # quem chama pula o registro ruim com TypeError, como antes
+        raise TypeError("horário que não é texto")
     return datetime.datetime.fromisoformat(texto.replace("Z", "+00:00"))  # antes do Python 3.11 o "Z" não era aceito
 
 def le_config():
