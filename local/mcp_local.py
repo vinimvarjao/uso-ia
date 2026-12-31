@@ -70,7 +70,8 @@ def chama(nome, argumentos):
         if set(argumentos) - set(aceitos):
             raise ValueError(f"Argumento desconhecido. Aceitos: {', '.join(aceitos)}.")
         coletado = limites.dados()
-        falhas, d = coletado["falhas"], retrato(coletado)
+        velhas = {c["conta"]: "a leitura tem mais de 5 minutos" for c in coletado["contas"] if limites.idade(c) > limites.VALIDADE}
+        falhas, d = velhas | coletado["falhas"], retrato(coletado)
         resultado = funcao(d, argumentos)
         if nome == "uso_orcamento":
             desconfia(resultado, d, falhas)

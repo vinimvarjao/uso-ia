@@ -324,11 +324,15 @@ def renovou(guardado):
         return True
 
 
+def idade(conta):
+    return (agora() - datetime.datetime.fromisoformat(conta["uso"]["at"])).total_seconds()
+
+
 def envelheceu(guardado, validade=VALIDADE):
     """A validade conta da hora de cada leitura, não da hora em que o arquivo foi gravado.
     Conta que falhou fica de fora: já sai marcada, e reler a cada consulta só atrasaria."""
     try:
-        return any((agora() - datetime.datetime.fromisoformat(c["uso"]["at"])).total_seconds() >= validade
+        return any(idade(c) >= validade
                    for c in guardado["contas"] if c["conta"] not in guardado["falhas"])
     except (KeyError, TypeError, ValueError):
         return True

@@ -170,6 +170,17 @@ try:
     assert {c["plano"] for c in r["contas"]} == {"Claude", "ChatGPT", "GLM"}, r
     assert r["sem_leitura"] == {"ChatGPT": "caiu"} and r["recomendacao"]["plano"] != "ChatGPT", r
 
+    # Uma leitura que venceu enquanto as outras terminavam sai marcada, mesmo vinda de uma coleta nova.
+    lenta = json.loads(json.dumps(d))
+    for c in lenta["contas"]:
+        if c["conta"] == "GLM":
+            c["uso"]["at"] = "2000-01-01T00:00:00+00:00"
+    mcp_local.limites.dados = lambda: lenta
+    r = json.loads(mcp_local.chama("uso_orcamento", {})["content"][0]["text"])
+    mcp_local.limites.dados = real
+    glm = next(c for c in r["contas"] if c["plano"] == "GLM")
+    assert "GLM" in r["sem_leitura"] and glm["situacao"] == "evitar" and r["recomendacao"]["plano"] != "GLM", r
+
     # Um filho que continua vivo segurando a saída não trava a leitura do codex.
     preso = falso("codex-preso", "import subprocess, sys\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)'])\n")
     limites.PRAZO, inicio = 2, time.time()
