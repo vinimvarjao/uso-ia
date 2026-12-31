@@ -194,11 +194,12 @@ try:
 
     # Gemini pela agy: só o grupo do Gemini, a pior cota de cada janela; versão antiga não é consultada.
     baldes = lambda resta, outro: [{"name": "Gemini", "buckets": [
-        {"window": "5h", "remaining_fraction": resta, "reset_time": "2999-01-01T00:00:00Z"},
-        {"window": "5h", "remaining_fraction": 0.9, "reset_time": "2999-01-01T00:00:00Z"},
-        {"window": "weekly", "remaining_fraction": 1, "reset_time": "2999-01-02T00:00:00Z"},
-        {"window": "weekly", "remaining_fraction": 0.1, "disabled": True}]},
-        {"name": "Claude e GPT", "buckets": [{"window": "5h", "remaining_fraction": outro}]}]
+        {"id": "gemini-5h", "window": "5h", "remaining_fraction": resta, "reset_time": "2999-01-01T00:00:00Z"},
+        {"id": "gemini-argon-5h", "window": "5h", "remaining_fraction": 0.9, "reset_time": "2999-01-01T00:00:00Z"},
+        {"id": "3p-5h", "window": "5h", "remaining_fraction": outro},  # de outro modelo, no mesmo grupo
+        {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 1, "reset_time": "2999-01-02T00:00:00Z"},
+        {"id": "gemini-velho", "window": "weekly", "remaining_fraction": 0.1, "disabled": True}]},
+        {"name": "Claude e GPT", "buckets": [{"id": "3p-weekly", "window": "weekly", "remaining_fraction": outro}]}]
     resposta = json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": baldes(0.25, 0)}}})
     marca = os.path.join(CASA, "agy-consultado")
 
@@ -206,7 +207,7 @@ try:
         return falso(nome, f"""
 import sys
 if sys.argv[1:] == ["--version"]:
-    print({("agy " + versao)!r})
+    print({versao!r})
 else:
     open({marca!r}, "w").close()
     print("aviso qualquer")
@@ -220,7 +221,8 @@ else:
     os.remove(marca)
     a = limites.coleta(cfg={"agy": agy_falso("agy-velho", "1.5.15")})
     assert "atualize" in a["falhas"]["Gemini"] and not os.path.exists(marca), a["falhas"]
-    for i, ruim in enumerate(("erro: precisa da 9.0.0\\nagy 1.5.15", "1.5.22 disponivel, instalado 1.5.15")):
+    for i, ruim in enumerate(("erro: precisa da 9.0.0\\nagy 1.5.15", "1.5.22 disponivel, instalado 1.5.15",
+                              "1.5.22-rc.1", "Update available: 1.5.22")):
         a = limites.coleta(cfg={"agy": agy_falso(f"agy-duvida{i}", ruim)})
         assert "atualize" in a["falhas"]["Gemini"] and not os.path.exists(marca), (ruim, a["falhas"])
     resposta = json.dumps({"command": {"data": {"groups": baldes(0.2, 0.2)[1:]}}})
