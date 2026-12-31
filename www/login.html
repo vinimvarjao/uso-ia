@@ -8,14 +8,16 @@
 </head>
 <body>
 <main class="entrada">
-  <h1>Uso de IA</h1>
+  <h1 data-en="AI usage">Uso de IA</h1>
   <form method="post" action="/login">
-    <p class="aviso erro" id="senha">Usuário ou senha não conferem.</p>
-    <p class="aviso erro" id="espera">Muitas tentativas. Espere 15 minutos.</p>
-    <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" required autofocus></label>
-    <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
-    <button>Entrar</button>
+    <p class="aviso erro" id="senha" data-en="Wrong user name or password.">Usuário ou senha não conferem.</p>
+    <p class="aviso erro" id="espera" data-en="Too many attempts. Wait 15 minutes.">Muitas tentativas. Espere 15 minutos.</p>
+    <label><span data-en="User name">Usuário</span><input name="usuario" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label><span data-en="Password">Senha</span><input name="senha" type="password" autocomplete="current-password" required></label>
+    <button data-en="Sign in">Entrar</button>
   </form>
+  <p><button type="button" id="idioma" data-en="Português">English</button></p>
 </main>
+<script src="login.js"></script>
 </body>
 </html>
