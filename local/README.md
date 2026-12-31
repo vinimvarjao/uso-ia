@@ -1,76 +1,79 @@
-# uso-ia local: limites no seu computador
+# uso-ia on your computer
 
-Para quem não tem servidor nem agentes.chat. O Claude Code pergunta, antes de delegar, quanto resta do **Claude**, do **ChatGPT (Codex)** e do **GLM Coding Plan** e quando cada um renova. Roda só no seu computador. Também tem o [painel](#painel-no-computador), a mesma página da versão de servidor, com o gasto por pasta e conversa do Claude Code e do Codex.
+**English** | [Português](README.pt-BR.md) | [overview](../README.md)
 
-Testado em Linux e, com programas e registros de mentira, no Windows do GitHub Actions. Em um Windows com contas reais ainda não foi testado.
+No server and no agentes.chat needed. Claude Code can ask, before delegating, how much is left of **Claude**, **ChatGPT (Codex)**, **Gemini** (Antigravity CLI) and **GLM Coding Plan** and when each one resets. It also has a [dashboard](#dashboard) with spend by folder and conversation for Claude Code and Codex.
 
-## Instalar no Windows (sem WSL)
+Tested on Linux and, with fake programs and records, on GitHub Actions Windows. Not yet tried on Windows with real accounts. Messages and screens are in Portuguese.
 
-1. Baixe o projeto (`git clone https://github.com/vinimvarjao/uso-ia`, ou "Code > Download ZIP" no GitHub) numa pasta que vá ficar no lugar.
-2. Leia o `local\instalar.ps1` e, dentro da pasta, rode:
+## Install on Windows (no WSL)
+
+1. Get the project (`git clone https://github.com/vinimvarjao/uso-ia`, or "Code > Download ZIP" on GitHub) into a folder where it can stay.
+2. Read `local\instalar.ps1`, then, inside the project folder, run:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File local\instalar.ps1
    ```
 
-   Ele confere o Python (instala pelo `winget` só se você confirmar), registra o MCP no Claude Code e roda o diagnóstico, sempre perguntando antes.
-3. Para abrir a tela: `py -3 local\painel.py` (veja [Painel no computador](#painel-no-computador)).
-4. Cole no seu `CLAUDE.md`: `Antes de delegar trabalho a outra IA, chame uso_orcamento do MCP uso-ia.`
+   It checks Python (installs it with `winget` only if you confirm), registers the MCP server in Claude Code and runs the diagnostic, asking first. Answer `s` for yes.
+3. Open the dashboard: `py -3 local\painel.py`.
+4. Add to your `CLAUDE.md`: `Before delegating work to another AI, call uso_orcamento from the uso-ia MCP.`
 
-No Linux: `claude mcp add --scope user uso-ia -- python3 /caminho/uso-ia/local/mcp_local.py`.
+On Linux: `claude mcp add --scope user uso-ia -- python3 /path/uso-ia/local/mcp_local.py`.
 
-## Painel no computador
+## Dashboard
 
 ```powershell
 py -3 local\painel.py
 ```
 
-(No Linux, `python3 local/painel.py`.) Na primeira vez pede um usuário e uma senha de 12 caracteres ou mais, guardados só neste computador. Abre `http://127.0.0.1:8790`, atualiza a cada 5 minutos e fecha com Ctrl+C ou fechando a janela. `--senha` troca a senha.
+(On Linux, `python3 local/painel.py`.) The first run asks for a user name and a password of 12 or more characters, stored only on this computer. It opens `http://127.0.0.1:8790`, refreshes every 5 minutes and stops with Ctrl+C or by closing the window. `--senha` changes the password.
 
-Só o próprio computador alcança esse endereço. Fica de fora, nesta versão: bots do agentes.chat, OpenBot, o gasto do Gemini e o limite dos planos dos bots. Do Gemini aparece só o limite (pelo `agy`).
+Only this computer can reach that address. Only a hash of the password is stored.
+Not included: agentes.chat bots, OpenBot, Gemini spend and the bots' plan limits. For Gemini only the limit is shown.
 
-### No celular
+### On your phone
 
-O app Android (e o navegador do celular) precisam de `https`. Sem abrir porta no roteador, o caminho é uma rede privada como o [Tailscale](https://tailscale.com/kb/1242/tailscale-serve): instale no computador e no celular, com a mesma conta, e no computador rode
+A phone browser needs `https`. Without opening router ports, use a private network such as [Tailscale](https://tailscale.com/kb/1242/tailscale-serve): install it on the computer and the phone with the same account, then on the computer run
 
 ```powershell
 tailscale serve --bg 8790
 ```
 
-Ele mostra um endereço `https://nome-do-pc.sua-rede.ts.net`; digite-o no app. Ele só abre dentro da sua rede Tailscale. Se essa rede é dividida com outras pessoas, elas também chegam à tela de login (a não ser que as regras de acesso da rede impeçam): a senha é o que protege. Para desligar: `tailscale serve reset` (apaga também outras publicações do `serve`). Não use `tailscale funnel`, que publica na internet. O computador precisa estar ligado, com o painel aberto. Ainda não testado.
+Open the `https://pc-name.your-network.ts.net` address it prints on your own devices. Anyone else with access to your Tailscale network can reach the login screen, so use a strong password. To turn it off: `tailscale serve reset` (also removes other `serve` entries). Do not use `tailscale funnel`, which publishes to the internet. The computer must be on with the dashboard open. **Not tested yet.**
 
-## Conferir
+## Check
 
 ```powershell
 py -3 local\mcp_local.py --diagnostico
 ```
 
-Mostra os programas achados e os limites, sem chaves. Se for mandar a saída para alguém, leia antes.
+Shows the programs found and the limits, without keys. Read the output before sending it to anyone.
 
-## Ferramentas do MCP
+## MCP tools
 
-| Ferramenta | O que responde |
+| Tool | Answers |
 |---|---|
-| `uso_orcamento` | qual plano usar e com qual comando, quanto ainda pode gastar sem passar da reserva e quais evitar |
-| `uso_planos` | janelas de 5 horas e da semana: usado, livre e quando renova |
+| `uso_orcamento` | which plan to use and with which command, how much can still be spent keeping the reserve, which to avoid |
+| `uso_planos` | 5-hour and weekly windows: used, free and reset time |
 
-A leitura vale por 5 minutos; depois disso a consulta seguinte lê de novo (pode levar alguns segundos). Os horários saem no fuso de Fortaleza (UTC-3).
+A reading is reused for up to 5 minutes (less if a window resets first); after that the next request reads again, which can take a few seconds. Times are shown in UTC-3.
 
-## De onde vêm os números
+## Where the numbers come from
 
-- **Claude:** `claude -p /usage`, que não chama o modelo, e o valor que o Claude Code guarda em `.claude.json`. Esse formato não é documentado.
-- **ChatGPT:** `codex app-server` (`account/rateLimits/read`), o programa do próprio Codex.
-- **Gemini:** `agy usage --json`, da Antigravity CLI 1.5.22 ou mais nova (versão antiga não é consultada, para não gastar cota). Usa o login do próprio `agy`; o formato não é documentado e não foi testado com uma conta real.
-- **GLM:** `GET /api/monitor/usage/quota/limit` na Z.ai (ou Zhipu), o endereço que o plugin oficial [glm-plan-usage](https://github.com/zai-org/zai-coding-plugins) usa. Não é uma API documentada e pode mudar.
+- **Claude:** `claude -p /usage`, a usage command (uso-ia sends no prompt), and the value Claude Code keeps in `.claude.json`. Undocumented format.
+- **ChatGPT:** `codex app-server` (`account/rateLimits/read`), Codex's own program.
+- **Gemini:** `agy usage --json`, only when `agy --version` returns a plain version number of 1.5.22 or newer. Uses `agy`'s own sign-in; undocumented format, not tested with a real account.
+- **GLM:** `GET /api/monitor/usage/quota/limit` at Z.ai (or Zhipu), the address the official [glm-plan-usage](https://github.com/zai-org/zai-coding-plugins) plugin uses. Undocumented and may change.
 
 ## GLM
 
-A chave é procurada, nesta ordem: no perfil ou script informado em `config.json`; no `settings.json` das pastas `.claude*` da sua pasta pessoal; na variável `ZAI_API_KEY`. Ela só é enviada, por HTTPS, a `api.z.ai` ou `open.bigmodel.cn`, sem seguir redirecionamento, e não é gravada pelo uso-ia.
+The key is looked up, in this order: the profile or script set in `config.json`; `settings.json` in the `.claude*` folders of your home folder; the `ZAI_API_KEY` variable. It is sent only over HTTPS to `api.z.ai` or `open.bigmodel.cn`, without following redirects, and uso-ia does not store it.
 
-Se o diagnóstico disser que não achou, copie `local\config.exemplo.json` para `local\config.json` e informe `glm.perfil` (a pasta do perfil) ou `glm.script` (o arquivo que define `ANTHROPIC_AUTH_TOKEN` e `ANTHROPIC_BASE_URL`). `glm.comando` é o que você digita para abrir o GLM. Com `config.json` sem GLM, apague o bloco `glm` inteiro.
+If the diagnostic cannot find it, copy `local\config.exemplo.json` to `local\config.json` and set `glm.perfil` (profile folder) or `glm.script` (the file that defines `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL`). `glm.comando` is what you type to open GLM. If you do not use GLM, remove the whole `glm` block.
 
-Outras contas do Claude com `CLAUDE_CONFIG_DIR` entram em `pastas_claude`, como `{"~/.claude-trabalho": "Claude Trabalho"}`. Não ponha o perfil do GLM ali.
+Other Claude accounts with `CLAUDE_CONFIG_DIR` go in `pastas_claude`, like `{"~/.claude-work": "Claude Work"}`. Do not put the GLM profile there.
 
-## Remover
+## Remove
 
-`claude mcp remove --scope user uso-ia`, depois apague a pasta do projeto e a pasta `.uso-ia-local` da sua pasta pessoal.
+`claude mcp remove --scope user uso-ia`, then delete the project folder and the `.uso-ia-local` folder in your home folder.
