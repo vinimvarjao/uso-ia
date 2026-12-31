@@ -4,12 +4,12 @@ As contas repetem as de www/app.js: quem mudar uma muda a outra.
 """
 import datetime, json, os
 from collections import defaultdict
-from idioma import T, categoria, rotulos
+from idioma import T, Rotulo, categoria, rotulos
 
 # No computador (USOIA_FUSO=local) vale o fuso dele. No servidor, o container está em UTC e não tem tzdata: UTC-3.
 FUSO = None if os.environ.get("USOIA_FUSO") == "local" else datetime.timezone(datetime.timedelta(hours=-3))
 VERSOES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-GATILHO = {"dm": 'Conversa direta', "mention": 'Menção em grupo', "router": 'Roteamento de mensagem'}
+GATILHO = {"dm": Rotulo('Conversa direta'), "mention": Rotulo('Menção em grupo'), "router": Rotulo('Roteamento de mensagem')}
 GRANDE = 200_000
 DURA = {"five_hour": datetime.timedelta(hours=5), "seven_day": datetime.timedelta(days=7)}
 SEM_REGISTRO = ("antigravity", "gemini", "opencode")  # ferramentas que não gravam a que horas rodaram
@@ -78,7 +78,7 @@ class Dados:
         self.planos = list(nomes)[:7]
         self.linhas, self.contextos, self.blocos = [], [], []
         for origem, d in (("agentes", ag), ("pc", pc)):
-            sem_titulo = lambda x: 'Sessão sem título' if origem == "pc" else GATILHO.get(x.get("gatilho"), 'Outros')
+            sem_titulo = lambda x: Rotulo('Sessão sem título') if origem == "pc" else GATILHO.get(x.get("gatilho"), Rotulo('Outros'))
             for l in d.get("linhas") or []:
                 self.linhas.append({**l, "origem": origem, "rotina": origem == "agentes" and bool(l.get("tarefa")),
                                     "dia": dia_da_linha(l["at"]), "plano": self.plano(l.get("conta")),
@@ -93,7 +93,7 @@ class Dados:
 
     def plano(self, conta):
         p = sem_origem(conta)
-        return p if p in self.planos else 'Outros'
+        return p if p in self.planos else Rotulo('Outros')
 
 
 # ---------------------------------------------------------------- filtros
@@ -116,7 +116,8 @@ def filtra(itens, a, de, ate):
         if a.get("origem") and l["origem"] != a["origem"]:
             return False
         for campo in ("quem", "tarefa", "plano", "modelo"):
-            if a.get(campo) and a[campo].casefold() not in str(l.get(campo) or "").casefold():
+            if a.get(campo) and a[campo].casefold() not in str(rotulos(l.get(campo)) or "").casefold() \
+                    and a[campo].casefold() not in str(l.get(campo) or "").casefold():
                 return False
         return True
 
@@ -303,11 +304,11 @@ def planos(d, a):
     limite = max(1, min(30, int(a.get("tarefas") or 5)))
     saida = []
     for p, x in estado.items():
-        if filtro not in p.casefold():
+        if filtro not in p.casefold() and filtro not in rotulos(p).casefold():
             continue
         janelas = []
         for kind, j in x["janelas"].items():
-            item = {"janela": "5 horas" if kind == "five_hour" else "semana", "usado_percent": j["usado"],
+            item = {"janela": Rotulo("5 horas" if kind == "five_hour" else "semana"), "usado_percent": j["usado"],
                     "livre_percent": max(0, 100 - j["usado"]), "periodo_decorrido_percent": round(j["passou"] * 100),
                     "renova": local(j["fim"]) if j["aberta"] else None, "ja_renovou_sem_nova_leitura": j["venceu"]}
             if j["aberta"]:
@@ -330,7 +331,7 @@ def orcamento(d, a):
     filtro = (a.get("conta") or "").casefold()
     saida = []
     for p, x in estado_dos_planos(d).items():
-        if filtro not in p.casefold():
+        if filtro not in p.casefold() and filtro not in rotulos(p).casefold():
             continue
         reserva = a["reserva_percent"] if "reserva_percent" in a else d.reservas.get(p, d.reserva_geral)
         teto = 100 - max(0, min(90, int(reserva)))

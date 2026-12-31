@@ -306,7 +306,7 @@ def glm(conta, cfg):
         with urllib.request.build_opener(SemRedirecionar).open(pedido, timeout=20) as r:
             janelas = janelas_glm(json.load(r))
     except urllib.error.HTTPError as e:
-        raise LookupError(f"a Z.ai respondeu HTTP {e.code}") from None
+        raise LookupError(T("a Z.ai respondeu HTTP {0}").format(e.code)) from None
     except (OSError, ValueError, AttributeError, TypeError) as e:
         raise LookupError(T('não deu para ler a resposta da Z.ai ({0})').format(type(e).__name__)) from None
     if not janelas:

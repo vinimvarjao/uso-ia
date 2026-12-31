@@ -60,6 +60,10 @@ ROTULOS = {"Outros": "Other", "Sessão sem título": "Untitled session", "Conver
            "Roteamento de mensagem": "Message routing", "5 horas": "5 hours", "semana": "week"}
 
 
+class Rotulo(str):
+    """Texto criado pelo programa. Um plano ou título vindo dos dados, mesmo igual, não é traduzido."""
+
+
 def rotulos(v):
     if not EN:
         return v
@@ -67,10 +71,11 @@ def rotulos(v):
         return {k: rotulos(x) for k, x in v.items()}
     if isinstance(v, list):
         return [rotulos(x) for x in v]
-    return ROTULOS.get(v, v) if isinstance(v, str) else v
+    return ROTULOS.get(v, v) if isinstance(v, Rotulo) else v
 
 
-TEXTOS = {"Argumento desconhecido: {0}. Aceitos: {1}.": "Unknown argument: {0}. Accepted: {1}.",
+TEXTOS = {"a Z.ai respondeu HTTP {0}": "Z.ai answered HTTP {0}",
+          "Argumento desconhecido: {0}. Aceitos: {1}.": "Unknown argument: {0}. Accepted: {1}.",
           "Argumento desconhecido. Aceitos: {0}.": "Unknown argument. Accepted: {0}.",
           "nenhum": "none", "Erro: {0}": "Error: {0}", "sem versão": "no version", "Python {0} em {1}": "Python {0} on {1}",
           "\n{0}: SEM LEITURA. {1}": "\n{0}: NO READING. {1}",

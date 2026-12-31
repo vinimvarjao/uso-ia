@@ -10,9 +10,10 @@ if (EN) for (const e of document.querySelectorAll('[data-en-label]')) e.setAttri
 if (EN) document.title = 'AI usage';
 document.querySelector('#idioma').addEventListener('click', () => { try { localStorage.setItem('idioma', EN ? 'pt' : 'en'); } catch {} location.reload(); });
 // Ordem dos planos: a do config.json da VPS; o que faltar entra na ordem das contas.
-let PLANOS = [tr('Outros', 'Other')];
+let PLANOS = ['Outros'];
+const nomePlano = p => p === 'Outros' ? tr('Outros', 'Other') : p;
 const semOrigem = conta => (conta || '').replace(/ \((VPS|PC)\)$/, '');
-const planoDe = conta => { const p = semOrigem(conta); return PLANOS.includes(p) ? p : tr('Outros', 'Other'); };
+const planoDe = conta => { const p = semOrigem(conta); return PLANOS.includes(p) ? p : 'Outros'; };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = n => n >= 1e6 ? (n / 1e6).toLocaleString(LOCAL, {maximumFractionDigits: 1}) + tr(' mi', 'M') : n >= 1e3 ? Math.round(n / 1e3).toLocaleString(LOCAL) + tr(' mil', 'K') : String(Math.round(n));
@@ -331,7 +332,7 @@ function grafico() {
 function mostraDia(col) {
   const d = col.dataset.d, ls = colunas.get(d) || [], balao = $('#balao');
   const partes = PLANOS.map(p => [p, soma(ls.filter(l => l.plano === p))]).filter(x => x[1] > 0);
-  balao.innerHTML = `<div><strong>${diaBR(d)}</strong><strong>${fmt(soma(ls))}</strong></div>` + partes.map(([p, v]) => `<div><span>${esc(p)}</span><span>${fmt(v)}</span></div>`).join('');
+  balao.innerHTML = `<div><strong>${diaBR(d)}</strong><strong>${fmt(soma(ls))}</strong></div>` + partes.map(([p, v]) => `<div><span>${esc(nomePlano(p))}</span><span>${fmt(v)}</span></div>`).join('');
   balao.hidden = false;
   const caixa = $('#grafico').clientWidth, x = col.offsetLeft + col.offsetWidth / 2;
   balao.style.left = (x + 16 + balao.offsetWidth <= caixa ? x + 16 : Math.max(0, x - 16 - balao.offsetWidth)) + 'px';
@@ -347,7 +348,7 @@ function rotulo(k, x) {
   const l = x[0];
   if (estado.grupo === 'quem') return [esc(l.quem), ''];
   if (estado.grupo === 'tarefa') return [esc(l.tarefa), onde(l) + (l.rotina ? `<span>${tr('rotina', 'routine')}</span>` : '') + ramo(l)];
-  return [esc(k), ''];
+  return [esc(estado.grupo === 'plano' ? nomePlano(k) : k), ''];
 }
 
 function detalhe(x, total) {
@@ -481,7 +482,7 @@ async function carrega() {
   linhas = [];
   soPC = !ag && !!pc?.planos; // painel local: só este computador
   const nomes = new Set([...(ag?.planos || []), ...(pc?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
-  PLANOS = [...[...nomes].slice(0, 7), tr('Outros', 'Other')];
+  PLANOS = [...[...nomes].slice(0, 7), 'Outros'];
   for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const l of d?.linhas || []) {
     linhas.push({...l, origem, rotina: origem === 'agentes' && !!l.tarefa, dia: l.at.endsWith('T12:00:00-03:00') ? l.at.slice(0, 10) : diaDe(l.at), plano: planoDe(l.conta),
       quem: l.quem || tr('sem agente', 'no agent'), tarefa: l.tarefa || (origem === 'pc' ? tr('Sessão sem título', 'Untitled session') : GATILHO[l.gatilho] || tr('Outros', 'Other'))});
