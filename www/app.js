@@ -203,13 +203,12 @@ function geral(lista) {
   const rotulos = series.map(s => { const [x, y] = s.pts.at(-1); return {s, x, y, topo: 100 - y}; }).sort((a, b) => b.topo - a.topo);
   rotulos.forEach((r, i) => { for (const o of rotulos.slice(0, i)) if (Math.abs(o.x - r.x) < .3 && Math.abs(o.topo - r.topo) < 5) r.topo = o.topo - 5; });
   const tipos = [['todos', 'Todos'], ['five_hour', '5 horas'], ['seven_day', 'Semana']];
-  return `<div class="cartao geral"><div class="geral-topo"><div><h2>Ritmo de cada limite</h2><p class="fraco">Cada ponto é uma leitura. Tracejado: se o ritmo médio da janela continuar. Clique em um limite.</p></div>
+  return `<div class="cartao geral"><div class="geral-topo"><div><h2>Ritmo de cada limite</h2><p class="fraco">Tracejado: se o ritmo médio da janela continuar. Clique em um limite.</p></div>
     <div class="seg" role="group" aria-label="Tipo de limite">${tipos.map(([v, n]) => `<button type="button" data-tipo="${v}" aria-pressed="${v === visao.tipo}">${n}</button>`).join('')}</div></div>
     ${series.length ? `<div class="plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       ${[0, 25, 50, 75, 100].map(v => `<line x1="0" x2="100" y1="${v}" y2="${v}" class="grade"/>`).join('')}<line x1="0" y1="100" x2="100" y2="0" class="diagonal"/>
       ${series.map(s => { const [x, y] = s.pts.at(-1), xf = s.j.acaba ? (s.j.acaba - (s.j.fim - DURA[s.kind])) / DURA[s.kind] : 0;
         return `<path class="${s.risco ? 'risco' : ''}" data-chave="${esc(s.chave)}" d="${caminho(s.pts)}"/>` + (xf ? `<path class="risco projecao" data-chave="${esc(s.chave)}" d="${caminho([[x, y], [xf, 100]])}"/>` : ''); }).join('')}</svg>
-      ${series.flatMap(s => s.pts.slice(0, -1).map(([x, y]) => `<span class="leitura${s.risco ? ' risco' : ''}" data-chave="${esc(s.chave)}" style="left:${x * 100}%;top:${100 - y}%"></span>`)).join('')}
       ${[0, 50, 100].map(v => `<span class="marca-y" style="top:${100 - v}%">${v}%</span>`).join('')}
       ${rotulos.map(({s, x, topo}) => `<button type="button" class="ponto${s.risco ? ' risco' : ''}${x > .6 ? ' esquerda' : ''}" data-limite="${esc(s.chave)}" data-chave="${esc(s.chave)}" style="left:${x * 100}%;top:${topo}%"><i></i>${esc(s.plano)} · ${s.kind === 'five_hour' ? '5 h' : 'semana'} <span class="fraco">${s.j.usado}%</span></button>`).join('')}
     </div><div class="eixo-x fraco"><span>janela começa</span><span>metade do tempo</span><span>renova</span></div>` : '<p class="vazio fraco">Nenhuma janela em andamento.</p>'}</div>`;

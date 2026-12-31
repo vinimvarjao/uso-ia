@@ -151,9 +151,7 @@ details.linha>summary{padding:.75rem 0;min-height:44px}
 .plot path{fill:none;stroke:var(--neutro);stroke-width:2;transition:opacity .15s}
 .plot path.risco{stroke:var(--atencao)}
 .plot path.projecao{stroke-dasharray:6 4}
-.plot.foco path:not(.on),.plot.foco .leitura:not(.on){opacity:.2}
-.leitura{position:absolute;width:.4rem;height:.4rem;border-radius:50%;background:var(--neutro);transform:translate(-50%,-50%)}
-.leitura.risco{background:var(--atencao)}
+.plot.foco path:not(.on){opacity:.2}
 .marca-y{position:absolute;right:calc(100% + .5rem);transform:translateY(-50%);font-size:.75rem;color:var(--fraco)}
 .ponto{position:absolute;display:flex;align-items:center;gap:.4rem;transform:translate(-.35rem,-50%);white-space:nowrap;font-size:.8rem;font-weight:600;padding:.1rem 0}
 .ponto.esquerda{flex-direction:row-reverse;transform:translate(calc(-100% + .35rem),-50%)}
