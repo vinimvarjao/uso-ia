@@ -17,7 +17,7 @@ TOKEN_MCP = os.environ.get("TOKEN_MCP", "/srv/auth/mcp_token")
 DADOS = os.environ.get("DADOS") or os.path.join(WWW, "data")
 DURA = 30 * 86400
 TIPOS = {"html": "text/html", "css": "text/css", "js": "text/javascript", "json": "application/json"}
-ABERTOS = {"/login": "login.html", "/estilo.css": "estilo.css"}
+ABERTOS = {"/login": "login.html", "/login.js": "login.js", "/estilo.css": "estilo.css"}
 FECHADOS = {"/": "index.html", "/app.js": "app.js", "/data/agentes.json": "data/agentes.json", "/data/pc.json": "data/pc.json", "/data/historico.json": "data/historico.json", "/data/leituras_pc.json": "data/leituras_pc.json"}
 falhas = {}  # ip -> instantes das últimas tentativas erradas
 
