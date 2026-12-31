@@ -2,7 +2,7 @@
 
 [Versão em português abaixo](#português).
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-31)
 
 First tagged version.
 
@@ -15,7 +15,7 @@ Not tested: Windows with real accounts, Gemini with a real account. Interface in
 
 ## Português
 
-### 0.1.0 (não publicada)
+### 0.1.0 (31/12/2026)
 
 Primeira versão com tag.
 
