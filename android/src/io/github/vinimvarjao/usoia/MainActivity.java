@@ -22,6 +22,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Abre o painel uso-ia de quem usa: o endereço é digitado no aparelho, nada vem embutido. */
 public class MainActivity extends Activity {
@@ -35,19 +37,20 @@ public class MainActivity extends Activity {
         if (endereco == null) {
             pedeEndereco(null);
         } else {
-            abre(endereco);
+            abre(endereco, estado);
         }
     }
 
-    /** Devolve "https://host[:porta]/" ou null. Só https: a senha do painel passa por aqui. */
-    static String normaliza(String texto) {
-        String t = texto.trim();
-        if (t.isEmpty() || t.contains(" ")) return null;
-        if (!t.contains("://")) t = "https://" + t;
-        Uri u = Uri.parse(t);
-        String host = u.getHost();
-        if (!"https".equalsIgnoreCase(u.getScheme()) || host == null || host.isEmpty() || u.getUserInfo() != null) return null;
-        return "https://" + u.getAuthority().toLowerCase() + "/";
+    @Override
+    protected void onSaveInstanceState(Bundle estado) {
+        super.onSaveInstanceState(estado);
+        if (web != null) web.saveState(estado); // volta à mesma aba se o sistema encerrar o app
+    }
+
+    /** Versão do motor do WebView (a do Chrome), ou 0 se não der para saber. */
+    private int chromium() {
+        Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(WebSettings.getDefaultUserAgent(this));
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
     private LinearLayout coluna() {
@@ -102,13 +105,13 @@ public class MainActivity extends Activity {
         final TextView erro = texto(aviso == null ? "" : aviso, 14);
         erro.setTextColor(Color.rgb(255, 170, 120));
         View.OnClickListener entrar = v -> {
-            String endereco = normaliza(campo.getText().toString());
+            String endereco = Endereco.normaliza(campo.getText().toString());
             if (endereco == null) {
-                erro.setText("Digite um endereço https, como uso.seudominio.com");
+                erro.setText("Digite um endereço https sem pasta no fim, como uso.seudominio.com");
                 return;
             }
             getPreferences(MODE_PRIVATE).edit().putString("endereco", endereco).apply();
-            abre(endereco);
+            abre(endereco, null);
         };
         campo.setOnEditorActionListener((v, acao, evento) -> {
             entrar.onClick(v);
@@ -126,14 +129,13 @@ public class MainActivity extends Activity {
         c.setPadding(dp(24), dp(24), dp(24), dp(24));
         c.addView(texto("Não deu para abrir o painel", 20));
         c.addView(texto(endereco + "\n" + motivo, 14));
-        c.addView(botao("Tentar de novo", v -> abre(endereco)));
+        c.addView(botao("Tentar de novo", v -> abre(endereco, null)));
         c.addView(botao("Trocar endereço", v -> pedeEndereco(null)));
         setContentView(c);
     }
 
-    private void abre(final String endereco) {
+    private void abre(final String endereco, Bundle estado) {
         descarta();
-        final String destino = Uri.parse(endereco).getAuthority();
         web = new WebView(this);
         web.setBackgroundColor(FUNDO);
         WebSettings s = web.getSettings();
@@ -146,8 +148,9 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
                 Uri u = pedido.getUrl();
-                if ("https".equals(u.getScheme()) && destino.equalsIgnoreCase(u.getAuthority())) return false;
-                if ("https".equals(u.getScheme())) {
+                if (Endereco.mesmo(endereco, u.toString())) return false;
+                // Só um toque na página principal abre o navegador; quadro ou redirecionamento não.
+                if ("https".equals(u.getScheme()) && pedido.isForMainFrame() && pedido.hasGesture()) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, u));
                     } catch (ActivityNotFoundException semNavegador) {
@@ -168,7 +171,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedSslError(WebView v, SslErrorHandler decisao, SslError erro) {
                 decisao.cancel(); // certificado inválido nunca é aceito
-                if (v == web && destino.equalsIgnoreCase(Uri.parse(erro.getUrl()).getAuthority())) {
+                if (v == web && Endereco.mesmo(endereco, erro.getUrl())) {
                     v.post(() -> falha(endereco, "O certificado https deste endereço não é válido."));
                 }
             }
@@ -181,9 +184,17 @@ public class MainActivity extends Activity {
         topo.addView(texto("uso-ia", 16), new LinearLayout.LayoutParams(0, -2, 1));
         topo.addView(botao("Endereço", v -> pedeEndereco(null)), new LinearLayout.LayoutParams(-2, -2));
         c.addView(topo, new LinearLayout.LayoutParams(-1, -2));
+        int versao = chromium();
+        if (versao > 0 && versao < 92) {
+            TextView aviso = texto("Atualize o \"Android System WebView\" (ou o Chrome): com a versão " + versao
+                    + " o painel pode aparecer vazio.", 13);
+            aviso.setTextColor(Color.rgb(255, 170, 120));
+            aviso.setPadding(dp(16), dp(4), dp(16), dp(8));
+            c.addView(aviso);
+        }
         c.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(c);
-        web.loadUrl(endereco);
+        if (estado == null || web.restoreState(estado) == null) web.loadUrl(endereco);
     }
 
     @Override

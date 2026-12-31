@@ -5,6 +5,8 @@ Um app pequeno que abre **o seu** painel uso-ia no celular. Não há servidor do
 ## O que precisa existir antes
 
 - Um painel uso-ia instalado e no ar (veja o README na raiz). O app sozinho não coleta nem guarda dados de uso. A pasta `local/` (só limites, no computador) não tem painel.
+- O painel na **raiz** do endereço (`https://uso.exemplo.com/`, não `.../uso-ia/`).
+- Certificado de uma autoridade pública (Let's Encrypt, Tailscale). Uma autoridade própria instalada no celular não é aceita.
 - Endereço **https** com certificado válido. O app recusa `http` e certificado inválido, porque a senha passa por ali e o painel só mantém o login em https.
 - O computador ou servidor do painel ligado e acessível pelo celular.
 
@@ -16,4 +18,4 @@ O painel mostra nomes de pastas, de agentes e títulos de conversas. Mantenha a 
 
 `./build.sh` gera `build/uso-ia.apk` (SDK com `build-tools/36.1.0` e `platforms/android-34`). A chave fica em `~/.usoia-keys/` (ou em `USOIA_KEYDIR`): `usoia-release.keystore`, apelido `usoia`, e `senha.txt`. Atualizações só instalam por cima se forem assinadas com a mesma chave.
 
-Android 7 ou mais novo.
+Android 7 ou mais novo, com o **Android System WebView** (ou Chrome) na versão 92 ou mais nova. Com versão antiga o app avisa: o painel pode aparecer vazio.
