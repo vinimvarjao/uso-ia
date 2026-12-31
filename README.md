@@ -22,6 +22,8 @@ For people on entry plans (Claude Pro, ChatGPT Plus, GLM Lite) or with several a
 
 *Screenshots of the real dashboard with made-up data. "54% livre" means 54% left; "renova" means resets.*
 
+uso-ia is an independent project, not affiliated with Anthropic, OpenAI, Google or Z.ai. Their names are used only to say what it works with.
+
 ## Two ways to run it
 
 | | **On your computer** | **On a server** |
@@ -67,6 +69,16 @@ In the server version, agentes.chat usage is added: by agent, task, plan and mod
 - **Does not exist yet:** English interface, one-command server install, server version without agentes.chat, macOS support (never tried), a published Android app.
 
 Several sources are undocumented formats and endpoints and may stop working after an update of those tools.
+
+## How each limit is read
+
+- **Claude:** runs the official Claude Code CLI (`claude -p /usage`) and reads the percentage it saves in `.claude.json` (undocumented format).
+- **ChatGPT:** asks the official Codex CLI (`codex app-server`).
+- **Gemini:** asks the official Antigravity CLI (`agy usage --json`, undocumented format).
+- **GLM:** calls an undocumented Z.ai / Zhipu quota endpoint, the one their official plugin uses, with your plan's API key.
+- **agentes.chat (server version):** reads what agentes.chat already stored in its own database; uso-ia does not contact any provider for it.
+
+uso-ia does not extract your Claude, ChatGPT or Gemini sign-in tokens. None of this means a provider has approved or endorses this use; check each provider's terms.
 
 ## Privacy
 

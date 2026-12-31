@@ -22,6 +22,8 @@ Para quem usa plano de entrada (Claude Pro, ChatGPT Plus, GLM Lite) ou tem vári
 
 *Capturas do painel de verdade, com dados inventados.*
 
+O uso-ia é um projeto independente, sem afiliação com Anthropic, OpenAI, Google ou Z.ai. Os nomes aparecem só para dizer com o que ele funciona.
+
 ## Duas formas de usar
 
 | | **No seu computador** | **Num servidor** |
@@ -67,6 +69,16 @@ Na versão de servidor entra também o uso do agentes.chat: por agente, tarefa, 
 - **Ainda não existe:** interface em inglês, instalação do servidor em um comando, versão de servidor sem agentes.chat, suporte a macOS (nunca foi tentado), app Android publicado.
 
 Várias fontes são formatos e endereços não documentados e podem parar de funcionar numa atualização dessas ferramentas.
+
+## Como cada limite é lido
+
+- **Claude:** roda a CLI oficial do Claude Code (`claude -p /usage`) e lê o percentual que ela grava no `.claude.json` (formato não documentado).
+- **ChatGPT:** pergunta à CLI oficial do Codex (`codex app-server`).
+- **Gemini:** pergunta à CLI oficial da Antigravity (`agy usage --json`, formato não documentado).
+- **GLM:** chama um endereço de cota não documentado da Z.ai / Zhipu, o mesmo que o plugin oficial deles usa, com a chave de API do seu plano.
+- **agentes.chat (versão de servidor):** lê o que o agentes.chat já guardou no banco dele; o uso-ia não consulta nenhum fornecedor para isso.
+
+O uso-ia não extrai os tokens de login do Claude, do ChatGPT ou do Gemini. Nada disso significa que o fornecedor aprova ou apoia esse uso; confira os termos de cada um.
 
 ## Privacidade
 
