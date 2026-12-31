@@ -388,11 +388,15 @@ function curva(c) {
     <div class="eixo fraco"><span>${quando(t0)}</span><span>${quando(c.ultimo)}</span></div>`;
 }
 
+// Os nomes vêm em português do coletor; em inglês, traduz na tela.
+const CATEGORIAS = {"Lista de skills": "Skill list", "Skills carregadas": "Loaded skills", "Instruções dos conectores": "Connector instructions", "Lista de ferramentas e agentes": "Tool and agent list", "Arquivos de instrução e memória": "Instruction and memory files", "Arquivos anexados": "Attached files", "Suas mensagens": "Your messages", "Comandos no terminal": "Terminal commands", "Leitura de arquivos": "File reads", "Edição de arquivos": "File edits", "Subagentes": "Subagents", "Outros conectores": "Other connectors", "Conector ": "Connector ", "Ferramenta ": "Tool ", "Outras ferramentas": "Other tools", "Resumo da conversa": "Conversation summary", "Respostas da IA": "AI replies", "Instruções do sistema": "System instructions", "Avisos automáticos": "Automatic notices", "Raciocínio da IA": "AI reasoning", "Definições das ferramentas (fixo)": "Tool definitions (fixed)", "Não identificado": "Unidentified", "Demais": "Rest"};
+const categoria = n => !EN ? n : n.startsWith('Conector ') || n.startsWith('Ferramenta ') ? n.replace(/^(Conector |Ferramenta )/, p => CATEGORIAS[p]) : CATEGORIAS[n] || n;
+
 // Barras do que ocupa o contexto (estimativa feita pelos coletores).
 function ocupantes(partes, total) {
   const max = partes[0]?.[1] || 1, resto = partes.slice(8).reduce((s, p) => s + p[1], 0);
   return [...partes.slice(0, 8), ...(resto ? [[tr('Demais', 'Rest'), resto]] : [])]
-    .map(([nome, v]) => `<div class="sub">${item(esc(nome), '', v, total)}<div class="barra"><i style="width:${Math.min(100, v / max * 100)}%"></i></div></div>`).join('');
+    .map(([nome, v]) => `<div class="sub">${item(esc(categoria(nome)), '', v, total)}<div class="barra"><i style="width:${Math.min(100, v / max * 100)}%"></i></div></div>`).join('');
 }
 
 function maioresOcupantes(lista) {

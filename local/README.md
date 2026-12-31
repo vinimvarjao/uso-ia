@@ -4,7 +4,7 @@
 
 No server and no agentes.chat needed. Claude Code can ask, before delegating, how much is left of **Claude**, **ChatGPT (Codex)**, **Gemini** (Antigravity CLI) and **GLM Coding Plan** and when each one resets. It also has a [dashboard](#dashboard) with spend by folder and conversation for Claude Code and Codex.
 
-Tested on Linux and, with fake programs and records, on GitHub Actions Windows. Not yet tried on Windows with real accounts. The dashboard is in English or Portuguese; MCP answers and terminal messages are in Portuguese.
+Tested on Linux and, with fake programs and records, on GitHub Actions Windows. Not yet tried on Windows with real accounts. English or Portuguese, following your system language (`USOIA_IDIOMA` to choose).
 
 ## Install on Windows (no WSL)
 
@@ -57,7 +57,7 @@ Shows the programs found and the limits, without keys. Read the output before se
 | `uso_orcamento` | which plan to use and with which command, how much can still be spent keeping the reserve, which to avoid |
 | `uso_planos` | 5-hour and weekly windows: used, free and reset time |
 
-A reading is reused for up to 5 minutes (less if a window resets first); after that the next request reads again, which can take a few seconds. Times are shown in UTC-3.
+A reading is reused for up to 5 minutes (less if a window resets first); after that the next request reads again, which can take a few seconds. Times are shown in your computer's time zone.
 
 ## Where the numbers come from
 

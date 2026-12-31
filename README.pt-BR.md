@@ -6,7 +6,7 @@
 
 Para quem usa plano de entrada (Claude Pro, ChatGPT Plus, GLM Lite) ou tem vários agentes gastando o mesmo limite. Software livre (GPL-3.0), sem conta no uso-ia: roda no seu computador ou no seu servidor.
 
-> O painel e o login saem em português ou inglês (segue o navegador, com botão de troca), no fuso do aparelho. **As respostas do MCP e as mensagens do terminal ainda são só em português**, com horários em UTC-3, e os totais diários são agrupados por dias em UTC-3.
+> Em português ou inglês: o painel segue o navegador (com botão de troca), o MCP e as mensagens do terminal seguem o idioma do sistema (`USOIA_IDIOMA=en` ou `pt` para escolher; no servidor, o padrão é português). Os dias seguem o fuso do seu computador.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark.png">
@@ -64,7 +64,7 @@ Na versão de servidor entra também o uso do agentes.chat: por agente, tarefa, 
 
 - **Testado:** Linux (computador e servidor) na instalação do próprio autor; a versão do computador também roda testes automáticos no Windows e no Linux do GitHub Actions, com programas e registros de mentira.
 - **Não testado:** Windows com contas reais; Gemini (`agy`) com conta real; o GLM passa nos testes automáticos, mas não há confirmação de que funcione no seu tipo de conta; acesso pelo celular via Tailscale.
-- **Ainda não existe:** respostas do MCP e mensagens do terminal em inglês, instalação do servidor em um comando, versão de servidor sem agentes.chat, suporte a macOS (nunca foi tentado), app Android publicado.
+- **Ainda não existe:** instalação do servidor em um comando, versão de servidor sem agentes.chat, suporte a macOS (nunca foi tentado), app Android publicado.
 
 Várias fontes são formatos e endereços não documentados e podem parar de funcionar numa atualização dessas ferramentas.
 

@@ -56,7 +56,7 @@ Mostra os programas achados e os limites, sem chaves. Se for mandar a saída par
 | `uso_orcamento` | qual plano usar e com qual comando, quanto ainda pode gastar sem passar da reserva e quais evitar |
 | `uso_planos` | janelas de 5 horas e da semana: usado, livre e quando renova |
 
-Uma leitura é reaproveitada por até 5 minutos (menos, se uma janela renovar antes); depois a consulta seguinte lê de novo, o que pode levar alguns segundos. Os horários saem no fuso de Fortaleza (UTC-3).
+Uma leitura é reaproveitada por até 5 minutos (menos, se uma janela renovar antes); depois a consulta seguinte lê de novo, o que pode levar alguns segundos. Os horários saem no fuso do seu computador.
 
 ## De onde vêm os números
 

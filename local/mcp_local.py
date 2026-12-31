@@ -5,20 +5,22 @@ Usa as mesmas contas do MCP do painel (app/mcp.py).
 import json, os, sys, tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
+os.environ["USOIA_FUSO"] = "local"
 import limites
+from idioma import T
 import mcp
 
 INSTRUCOES = """Limite dos planos de IA do usuário neste computador. Antes de delegar trabalho a outra IA ou a subagentes,
 chame uso_orcamento, e de novo a cada lote. Use a linha de comando que vier em "executores" e só contas com
 situação "pode". Conta em "sem_leitura" está com número velho ou ausente: avise o usuário."""
 
-RESERVA = {"type": "integer", "minimum": 0, "maximum": 90, "description": "Quanto deixar livre em cada conta. Padrão: 20."}
-CONTA = {"type": "string", "description": "Parte do nome do plano. Padrão: todos."}
+RESERVA = {"type": "integer", "minimum": 0, "maximum": 90, "description": T('Quanto deixar livre em cada conta. Padrão: 20.')}
+CONTA = {"type": "string", "description": T('Parte do nome do plano. Padrão: todos.')}
 FERRAMENTAS = [
-    {"name": "uso_orcamento", "description": "Antes de delegar: qual plano usar, com qual comando, quanto ainda pode gastar e quais evitar.",
+    {"name": "uso_orcamento", "description": T('Antes de delegar: qual plano usar, com qual comando, quanto ainda pode gastar e quais evitar.'),
      "inputSchema": {"type": "object", "properties": {"conta": CONTA, "reserva_percent": RESERVA}, "additionalProperties": False},
      "annotations": {"readOnlyHint": True}},
-    {"name": "uso_planos", "description": "Janelas de 5 horas e da semana de cada plano: usado, livre e quando renova.",
+    {"name": "uso_planos", "description": T('Janelas de 5 horas e da semana de cada plano: usado, livre e quando renova.'),
      "inputSchema": {"type": "object", "properties": {"conta": CONTA}, "additionalProperties": False},
      "annotations": {"readOnlyHint": True}},
 ]
@@ -43,7 +45,7 @@ def desconfia(resultado, d, falhas):
     for c in resultado["contas"]:
         motivo = falhas.get(c["plano"])
         if any(j["venceu"] for j in estado[c["plano"]]["janelas"].values()):
-            motivo = motivo or "uma janela já passou da hora de renovar e não há leitura depois disso"
+            motivo = motivo or T('uma janela já passou da hora de renovar e não há leitura depois disso')
             c["usado_percent"] = c["renova"] = None  # o zero seria suposição
         if motivo:
             c["situacao"] = "parar" if c["situacao"] == "parar" else "evitar"
@@ -70,7 +72,7 @@ def chama(nome, argumentos):
         if set(argumentos) - set(aceitos):
             raise ValueError(f"Argumento desconhecido. Aceitos: {', '.join(aceitos)}.")
         coletado = limites.dados()
-        velhas = {c["conta"]: "a leitura tem mais de 5 minutos" for c in coletado["contas"] if limites.idade(c) > limites.VALIDADE}
+        velhas = {c["conta"]: T('a leitura tem mais de 5 minutos') for c in coletado["contas"] if limites.idade(c) > limites.VALIDADE}
         falhas, d = velhas | coletado["falhas"], retrato(coletado)
         resultado = funcao(d, argumentos)
         if nome == "uso_orcamento":
@@ -85,7 +87,7 @@ def chama(nome, argumentos):
 
 def responde(pedido):
     if not isinstance(pedido, dict) or not isinstance(pedido.get("method"), str):
-        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Pedido inválido"}}
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": T('Pedido inválido')}}
     if "id" not in pedido:
         return None
     metodo, p = pedido["method"], pedido.get("params") or {}
@@ -93,7 +95,7 @@ def responde(pedido):
     if metodo == "initialize":
         v = p.get("protocolVersion")
         return {**base, "result": {"protocolVersion": v if v in mcp.VERSOES else mcp.VERSOES[0], "capabilities": {"tools": {}},
-                                   "serverInfo": {"name": "uso-ia", "version": "1.0.0"}, "instructions": INSTRUCOES}}
+                                   "serverInfo": {"name": "uso-ia", "version": "1.0.0"}, "instructions": T(INSTRUCOES)}}
     if metodo == "ping":
         return {**base, "result": {}}
     if metodo == "tools/list":
@@ -101,9 +103,9 @@ def responde(pedido):
     if metodo == "tools/call":
         r = chama(p.get("name"), p.get("arguments") or {})
         if r is None:
-            return {**base, "error": {"code": -32602, "message": "Ferramenta desconhecida"}}
+            return {**base, "error": {"code": -32602, "message": T('Ferramenta desconhecida')}}
         return {**base, "result": r}
-    return {**base, "error": {"code": -32601, "message": "Método não suportado"}}
+    return {**base, "error": {"code": -32601, "message": T('Método não suportado')}}
 
 
 def main():
@@ -117,7 +119,7 @@ def main():
         try:
             resposta = responde(json.loads(linha.decode("utf-8")))
         except ValueError:
-            resposta = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON inválido"}}
+            resposta = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": T('JSON inválido')}}
         if resposta is not None:
             sys.stdout.buffer.write(json.dumps(resposta, ensure_ascii=False).encode("utf-8") + b"\n")
             sys.stdout.buffer.flush()

@@ -1,5 +1,6 @@
 """Teste do MCP com um token descartável, sobre www/data. Python 3.12: no container python:3.12-alpine ou na imagem do Dockerfile, como o teste_login.py."""
 import json, os, secrets, subprocess, sys, time, urllib.request, urllib.error
+os.environ["USOIA_IDIOMA"] = "pt"  # os testes conferem os textos em português
 
 token = secrets.token_hex(32)
 open("/tmp/tk", "w").write(token + "\n")
