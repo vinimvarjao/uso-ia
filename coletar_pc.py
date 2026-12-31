@@ -408,8 +408,9 @@ def main():
         linha("claude", sid, dia, modelo, novo, cache, conta)
 
     blocos = []
-    corte = datetime.datetime.now().timestamp() - DIAS_BLOCOS * 86400
-    for ferramenta, lista in (("claude", do_claude), ("codex", blocos_codex(corte))):
+    # Sem o ccusage, o gasto diário do Codex sai destes trechos: precisa do período inteiro.
+    corte_codex = datetime.datetime.now().timestamp() - (DIAS if CONFIG.get("sem_ccusage") else DIAS_BLOCOS) * 86400
+    for ferramenta, lista in (("claude", do_claude), ("codex", blocos_codex(corte_codex))):
         for conta, sid, inicio, modelo, novo, cache in lista:
             projeto, titulo = meta.get(sid, (None, None))
             nome, origem, _ = app.get(sid, (None, None, None))

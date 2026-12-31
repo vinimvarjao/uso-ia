@@ -32,6 +32,20 @@ def pede(metodo, caminho, corpo=None, cabecalhos={}):
     return r.status, dict(r.getheaders()), r.read()
 
 
+def registro_codex(sessao, dias, tokens):
+    quando = (AGORA - datetime.timedelta(days=dias)).isoformat().replace("+00:00", "Z")
+    pasta = os.path.join(CASA, ".codex", "sessions")
+    os.makedirs(pasta, exist_ok=True)
+    u = {"input_tokens": tokens, "cached_input_tokens": 0, "output_tokens": 1}
+    with open(os.path.join(pasta, sessao + ".jsonl"), "w", encoding="utf-8") as f:
+        f.write(json.dumps({"type": "session_meta", "payload": {"cwd": os.path.join(CASA, "Developer", "meu-projeto")}}) + "\n")
+        f.write(json.dumps({"type": "turn_context", "payload": {"model": "gpt-x"}}) + "\n")
+        f.write(json.dumps({"type": "event_msg", "timestamp": quando,
+                            "payload": {"type": "token_count", "info": {"last_token_usage": u, "total_token_usage": u}}},
+                           separators=(",", ":")) + "\n")
+
+
+registro_codex("antiga", 20, 300)
 registro(".claude", "aaa", "claude-x", 100)
 registro(".claude-glm", "bbb", "glm-x", 200)
 servidor = None
@@ -60,6 +74,16 @@ try:
     assert dados["planos"] and all(c["conta"] in dados["planos"] for c in dados["contas"]), dados["planos"]
     linhas = {l["conta"]: l for l in dados["linhas"]}
     assert linhas["Claude (PC)"]["novo"] == 101 and linhas["GLM (PC)"]["novo"] == 201, dados["linhas"]
+    assert linhas["ChatGPT (PC)"]["novo"] == 301, dados["linhas"]  # sessão de 20 dias atrás continua nos totais
+    if os.name != "nt":
+        assert os.stat(painel.PASTA).st_mode & 0o077 == 0
+        assert os.stat(os.path.join(painel.PASTA, "coleta.json")).st_mode & 0o077 == 0
+    for ruim in ("João", "Ana Maria", "a:b"):
+        try:
+            painel.define_senha(ruim, "uma senha bem comprida")
+            raise AssertionError(ruim)
+        except SystemExit:
+            pass
     assert linhas["Claude (PC)"]["quem"] == "meu-projeto" and linhas["Claude (PC)"]["tarefa"] == "Ajuste é ação", linhas
     assert pede("GET", "/app.js", cabecalhos=cookie)[0] == 200
     assert pede("POST", "/mcp", "{}")[0] == 401  # sem token, o MCP por HTTP fica fechado

@@ -36,7 +36,7 @@ O app Android (e o navegador do celular) precisam de `https`. Sem abrir porta no
 tailscale serve --bg 8790
 ```
 
-Ele mostra um endereço `https://nome-do-pc.sua-rede.ts.net`, que só os seus aparelhos abrem; digite-o no app. Para desligar: `tailscale serve reset` (apaga também outras publicações do `serve`). Não use `tailscale funnel`, que publica na internet. O computador precisa estar ligado, com o painel aberto. Ainda não testado.
+Ele mostra um endereço `https://nome-do-pc.sua-rede.ts.net`; digite-o no app. Ele só abre dentro da sua rede Tailscale. Se essa rede é dividida com outras pessoas, elas também chegam à tela de login (a não ser que as regras de acesso da rede impeçam): a senha é o que protege. Para desligar: `tailscale serve reset` (apaga também outras publicações do `serve`). Não use `tailscale funnel`, que publica na internet. O computador precisa estar ligado, com o painel aberto. Ainda não testado.
 
 ## Conferir
 

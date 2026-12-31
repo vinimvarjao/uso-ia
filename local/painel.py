@@ -4,7 +4,7 @@
     python local/painel.py --senha    troca o usuário e a senha
     python local/painel.py --uma-vez  só coleta os dados e sai
 """
-import datetime, getpass, hashlib, json, os, runpy, secrets, socket, subprocess, sys, threading, time, webbrowser
+import datetime, getpass, hashlib, json, os, re, runpy, secrets, socket, subprocess, sys, threading, time, webbrowser
 import limites
 
 RAIZ = os.path.dirname(limites.AQUI)
@@ -13,6 +13,7 @@ DADOS = os.path.join(PASTA, "painel")
 SENHAS = os.path.join(PASTA, "htpasswd")
 PORTA = 8790
 INTERVALO = 300
+FUSO = datetime.timezone(datetime.timedelta(hours=-3))  # o mesmo da página e do mcp.py
 VOLTAS = 600_000
 
 
@@ -42,8 +43,11 @@ def define_senha(usuario=None, senha=None):
         senha = getpass.getpass("Senha (12 ou mais caracteres): ")
         if senha != getpass.getpass("Repita a senha: "):
             sys.exit("As senhas não são iguais. Nada mudou.")
-    if not usuario or ":" in usuario or len(senha) < 12:
-        sys.exit("Usuário vazio ou senha com menos de 12 caracteres. Nada mudou.")
+    # O usuário vai no cookie da sessão, que não aceita espaço nem acento.
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", usuario):
+        sys.exit("Usuário: só letras sem acento, números, ponto, traço e sublinhado. Nada mudou.")
+    if len(senha) < 12:
+        sys.exit("Senha com menos de 12 caracteres. Nada mudou.")
     sal = secrets.token_bytes(16)
     feito = hashlib.pbkdf2_hmac("sha256", senha.encode(), sal, VOLTAS).hex()
     os.makedirs(PASTA, exist_ok=True)
@@ -69,7 +73,7 @@ def linhas_do_codex(blocos):
     for b in blocos:
         if b["conta"] != "ChatGPT (PC)":
             continue
-        dia = datetime.datetime.fromisoformat(b["at"]).astimezone().date().isoformat()
+        dia = datetime.datetime.fromisoformat(b["at"]).astimezone(FUSO).date().isoformat()
         chave = (dia, b["id"], b["modelo"])
         linha = dias.setdefault(chave, {**b, "at": dia + "T12:00:00-03:00", "ferramenta": "codex", "novo": 0, "cache": 0})
         linha["novo"] += b["novo"]
@@ -119,6 +123,9 @@ def atualiza():
 
 def main():
     argumentos = sys.argv[1:]
+    os.umask(0o077)  # tudo o que o painel e o coletor gravam fica só para este usuário
+    os.makedirs(PASTA, mode=0o700, exist_ok=True)
+    os.chmod(PASTA, 0o700)
     if argumentos == ["--senha"]:
         return define_senha()
     if argumentos == ["--uma-vez"]:
