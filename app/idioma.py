@@ -63,6 +63,17 @@ ROTULOS = {"Outros": "Other", "Sessão sem título": "Untitled session", "Conver
 class Rotulo(str):
     """Texto criado pelo programa. Um plano ou título vindo dos dados, mesmo igual, não é traduzido."""
 
+    # Em inglês a resposta mostra textos diferentes, então um título real "Outros" não se soma ao rótulo.
+    if EN:
+        def __eq__(self, outro):
+            return isinstance(outro, Rotulo) and str.__eq__(self, outro)
+
+        def __ne__(self, outro):
+            return not self.__eq__(outro)
+
+        def __hash__(self):
+            return hash(("rotulo", str(self)))
+
 
 def rotulos(v):
     if not EN:
