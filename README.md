@@ -1,95 +1,167 @@
-# uso-ia
+# uso-ia: make your AI plan last
 
-Painel privado que junta, numa tela só, o uso dos seus planos de IA: o que roda no [agentes.chat](https://github.com/agentes-chat/agentes-chat) self-hosted e o que o Claude Code e o Codex gravam no seu computador.
+**English** | [Português](README.pt-BR.md)
 
-- Quanto resta de cada plano (janelas de 5 horas e da semana) e quanto veio de uso externo.
-- Ao abrir um limite: o que rodou naquela janela e na anterior, por tarefa, quanto frear e qual plano tem folga.
-- O que saiu do normal: rotina, agente ou pasta que passou do dobro do próprio costume.
-- Tokens por dia e quem mais gasta: por agente ou pasta, tarefa, plano e modelo.
-- Um MCP só de leitura, para os seus agentes analisarem o uso e sugerirem otimizações.
-- Quanto cada chat está carregando de contexto, como isso cresceu e o que mais ocupa (estimativa por ferramenta, arquivos, mensagens e instruções), no geral, por pasta ou agente e por chat.
+**Check your Claude Code and Codex usage limits, and when they reset, before a task stops halfway.** Also Gemini (Antigravity CLI) and GLM Coding Plan. A self-hosted dashboard, plus an MCP server your agents can query before they start working.
 
-Sem servidor? Limites e painel no próprio computador (inclusive Windows, com GLM): [local/](local/README.md).
+For people on entry plans (Claude Pro, ChatGPT Plus, GLM Lite) or with several agents drawing from the same limit. Free software (GPL-3.0), no uso-ia account: it runs on your computer or your server.
 
-Sem dependências no servidor além do Docker e do Python 3. Feito para uma instalação pessoal; testado em Linux (PC e servidor).
+> The dashboard, MCP answers and terminal messages are in **Portuguese only**, with times in UTC-3. The documentation is also in English.
 
-## Como funciona
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark.png">
+  <img src="docs/img/dashboard-light.png" alt="uso-ia dashboard showing how much is left of the 5-hour and weekly limits of Claude, ChatGPT, Gemini and GLM, with a chart warning that the ChatGPT weekly limit will run out before it resets (made-up data)" width="100%">
+</picture>
 
-| Arquivo | Onde roda | O que faz |
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-dark.png">
+  <img src="docs/img/phone-light.png" alt="The same dashboard at phone width: percentage left and reset time of each limit (made-up data)" width="320">
+</picture>
+</p>
+
+*Screenshots of the real dashboard with made-up data. "54% livre" means 54% left; "renova" means resets.*
+
+## Two ways to run it
+
+| | **On your computer** | **On a server** |
 |---|---|---|
-| `exportar_vps.py` | servidor | lê o banco do agentes.chat (só leitura) e os registros do runner, e grava `www/data/agentes.json` |
-| `coletar_pc.py` | computador | lê os registros locais e envia `pc.json` ao servidor por SSH |
-| `contexto.py` | os dois | tamanho do contexto ao longo de cada chat |
-| `app/server.py` | servidor | página com login (Python 3.12, sessão de 30 dias) e o endereço `/mcp` |
-| `app/mcp.py` | servidor | as ferramentas do MCP, com as mesmas contas da página |
+| For | anyone using those command-line tools | people who self-host [agentes.chat](https://github.com/agentes-chat/agentes-chat) |
+| Systems | Windows (no WSL) and Linux | Linux server with Docker, plus a Linux computer |
+| Dashboard | `http://127.0.0.1:8790` | your domain, with HTTPS and a login |
+| MCP | local (stdio), 2 tools | HTTP with a token, 7 tools |
+| Guide | [local/README.md](local/README.md) | [below](#server-install) |
 
-A cada 5 minutos, `coletar_pc.py --leituras` (`uso-ia-leituras.timer`) lê só o percentual, anota em `~/.local/share/uso-ia/leituras.jsonl` e envia a última leitura. Vão junto as linhas de comando do PC (Claude Code e Codex) com a conta de cada uma e a reserva de cada conta (`reserva_percent` e `reservas` no `config.json`, padrão 20%), usados pelo `uso_orcamento`. A reserva é um aviso ao orquestrador, não uma trava.
+### Quick start on your computer
 
-Do computador sobem tokens, modelo, nome da pasta, título de cada sessão e o percentual usado de cada conta do Claude Code e do Codex (lido pelo `/usage` e pelo `codex app-server`, sem gastar tokens). O texto das conversas não sai dele.
+```bash
+git clone https://github.com/vinimvarjao/uso-ia
+cd uso-ia
+python3 local/painel.py        # Windows: py -3 local\painel.py
+```
 
-**Atenção:** `www/data/` tem os títulos dos seus chats. Está no `.gitignore`; não publique.
+Python 3.10 or newer and nothing else to install for the dashboard. You need the official command-line tool of each plan you want to read, already signed in.
 
-## Instalação
+## What each plan shows
 
-No servidor (o mesmo do agentes.chat):
+| Plan | Limit left and reset time | Spend by folder and conversation | Read from |
+|---|---|---|---|
+| Claude | yes | yes (Claude Code) | `claude -p /usage` |
+| ChatGPT | yes (Codex limits) | yes (Codex) | `codex app-server` |
+| Gemini | yes, computer version only | no | `agy usage --json` (1.5.22+) |
+| GLM Coding Plan | yes, computer version only | yes, for the GLM profile of Claude Code | Z.ai / Zhipu quota endpoint |
 
-1. Copie o projeto para `/opt/uso-ia` e crie as pastas `www/data` e `auth`.
-2. Copie `config.exemplo.json` para `config.json`. Ajuste `banco` (começo do nome do container do Postgres), `runner` e `planos` (ordem das cores, com os nomes das suas contas sem o final "(VPS)" ou "(PC)").
-3. Defina a senha: `sh senha.sh`, como root, em um terminal.
-4. Suba o `compose.yaml` e aponte um domínio com HTTPS para a porta 80 do serviço (o cookie de sessão exige HTTPS). Na Coolify, crie uma Application a partir do repositório, pelo GitHub App dela, com o build pack Docker Compose: cada push na `main` publica sozinho. O exportador não vai na imagem: quando ele mudar, rode `git -C /opt/uso-ia pull`.
-5. Agende o exportador, em `/etc/cron.d/uso-ia`:
+In the server version, agentes.chat usage is added: by agent, task, plan and model.
+
+## What else it does
+
+- Open a limit to see what ran in that window and the previous one.
+- Flags what went past twice its usual spend (routine, agent or folder).
+- Shows how much context each chat carries and what takes the most space (estimate). Antigravity context is not read.
+- `uso_orcamento`: tells an orchestrating agent which plan to use, how much it may still spend while keeping a reserve (default 20%), and which to avoid. It is advice, not a hard lock.
+
+## What has been tested, and what has not
+
+- **Tested:** Linux (computer and server) in the author's own setup; the computer version also runs automated tests on Windows and Linux in GitHub Actions, with fake programs and records.
+- **Not tested:** Windows with real accounts; Gemini (`agy`) with a real account; GLM is covered by automated tests but not confirmed here as working for your account type; phone access through Tailscale.
+- **Does not exist yet:** English interface, one-command server install, server version without agentes.chat, macOS support (never tried), a published Android app.
+
+Several sources are undocumented formats and endpoints and may stop working after an update of those tools.
+
+## Privacy
+
+- On your computer, the dashboard listens only on `127.0.0.1` and keeps its files in `.uso-ia-local` in your home folder.
+- To read limits, uso-ia runs each vendor's own tool; for GLM it sends your key, over HTTPS, only to `api.z.ai` or `open.bigmodel.cn`.
+- In the server version, your computer sends **your own server** tokens, model, folder name, session title and percentage used. Conversation text stays on the computer.
+- `www/data/` contains your chat titles. It is in `.gitignore`; do not publish it. Anyone with the MCP token can read folder names, agent names and chat titles.
+
+## Server install
+
+Requires a server already running agentes.chat (uso-ia reads its database, read-only).
+
+1. Copy the project to `/opt/uso-ia` and create the folders `www/data` and `auth`.
+2. Copy `config.exemplo.json` to `config.json`. Set `banco` (start of the Postgres container name), `runner` and `planos` (color order: your account names without the final "(VPS)" or "(PC)").
+3. Set the login: `sh senha.sh`, as root, in a terminal.
+4. Start `compose.yaml` and point an HTTPS domain to port 80 of the service (the session cookie needs HTTPS). In Coolify, create an Application from the repository with the Docker Compose build pack. The exporter is not in the image: when it changes, run `git -C /opt/uso-ia pull`.
+5. Schedule the exporter in `/etc/cron.d/uso-ia`:
    ```
    */10 * * * * root /usr/bin/python3 -I /opt/uso-ia/exportar_vps.py >>/var/log/uso-ia.log 2>&1
    ```
 
-No computador:
+Then, on your Linux computer (with SSH access to the server):
 
-1. Instale o ccusage: `npm i --prefix ~/.local/share/uso-ia ccusage@20.1.5`.
-2. Copie `config.exemplo.json` para `config.json` e preencha `servidor`, `contas_pc` e `pasta_projetos`. Se você usa outra conta do Claude Code com `CLAUDE_CONFIG_DIR`, ponha a pasta e o nome em `pastas_claude`, como `{"~/.claude-trabalho": "Claude Trabalho (PC)"}`; `~/.claude` já entra.
-3. Envie uma vez para testar: `python3 -I coletar_pc.py`.
-4. Para repetir em :00 e :30, copie `systemd/*` para `~/.config/systemd/user/`, ajuste o caminho em `ExecStart` e rode `systemctl --user enable --now uso-ia.timer uso-ia-leituras.timer`.
+1. Install ccusage: `npm i --prefix ~/.local/share/uso-ia ccusage@20.1.5`.
+2. Copy `config.exemplo.json` to `config.json` and fill in `servidor`, `contas_pc` and `pasta_projetos`. Extra Claude Code accounts (`CLAUDE_CONFIG_DIR`) go in `pastas_claude`, like `{"~/.claude-work": "Claude Work (PC)"}`; `~/.claude` is already included.
+3. Test once: `python3 -I coletar_pc.py`.
+4. To repeat it, copy `systemd/*` to `~/.config/systemd/user/`, adjust the path in `ExecStart` and run `systemctl --user enable --now uso-ia.timer uso-ia-leituras.timer`.
 
-## MCP
+### Server MCP
 
-Fica em `https://SEU_DOMINIO/mcp` (HTTP, sem sessão) e só lê os arquivos de `www/data`.
+At `https://YOUR_DOMAIN/mcp` (HTTP, stateless, read-only).
 
-| Ferramenta | O que responde |
+| Tool | Answers |
 |---|---|
-| `uso_resumo` | totais do período, comparação com o anterior, por origem, plano, modelo e dia |
-| `uso_planos` | por conta e janela (atual e anterior): quanto resta, ritmo, uso interno e externo, maiores gastos e folga |
-| `uso_orcamento` | para orquestrar: em qual conta e linha de comando trabalhar, quanto pode gastar sem passar da reserva e quais evitar |
-| `uso_anomalias` | o que passou do dobro do próprio costume |
-| `uso_ranking` | maiores gastos por agente ou pasta, tarefa, plano, modelo, dia ou origem |
-| `uso_contextos` | tamanho do contexto dos chats e o que mais ocupa |
-| `uso_chat` | um chat em detalhe |
+| `uso_resumo` | period totals, compared with the previous one |
+| `uso_planos` | per account and window: what is left, pace, inside and outside use, biggest spends |
+| `uso_orcamento` | which account and command to work with, how much to spend, which to avoid |
+| `uso_anomalias` | what went past twice its usual spend |
+| `uso_ranking` | biggest spends by agent or folder, task, plan, model, day or origin |
+| `uso_contextos` | context size of chats and what takes the most space |
+| `uso_chat` | one chat in detail |
 
-No servidor, crie o token (guardado em `auth/mcp_token`; sem ele o `/mcp` recusa tudo):
-
-```bash
-ssh -t root@SERVIDOR /opt/uso-ia/token.sh
-```
-
-No Claude Code, com o token na variável `TOKEN`:
+Create the token on the server (without it `/mcp` refuses everything):
 
 ```bash
-claude mcp add --transport http --scope user uso-ia https://SEU_DOMINIO/mcp --header "Authorization: Bearer $TOKEN"
+ssh -t root@SERVER /opt/uso-ia/token.sh
 ```
 
-No agentes.chat, conecte um MCP por endereço com o mesmo cabeçalho `Authorization`. Outros clientes que aceitem MCP por HTTP com cabeçalho também servem.
+In Claude Code, with the token in `TOKEN`:
 
-Quem tem o token lê os nomes das pastas, dos agentes e os títulos dos chats. Para trocar o token, rode `token.sh` de novo.
+```bash
+claude mcp add --transport http --scope user uso-ia https://YOUR_DOMAIN/mcp --header "Authorization: Bearer $TOKEN"
+```
 
-## Limites
+Run `token.sh` again to replace the token. Other clients that support MCP over HTTP with headers should work.
 
-- "Uso externo" (claude.ai, ChatGPT, celular, outro computador) é um mínimo: conta só o que o percentual do plano subiu sem nada rodando no agentes.chat nem no computador, e vale a partir da primeira leitura. O que veio antes dela aparece como "sem origem".
-- O percentual do limite não é dividido entre tarefas: a parte de cada uma é sobre os tokens registrados. OpenCode, Gemini e Antigravity não entram no detalhe por janela.
-- O contexto do Antigravity não é lido.
-- A leitura do banco depende das tabelas internas do agentes.chat e pode quebrar numa atualização.
+## FAQ
 
-## Testes
+### How do I see my Claude Code usage limit and when it resets?
+Run `python3 local/painel.py` (dashboard) or `python3 local/mcp_local.py --diagnostico` (terminal). Both show the 5-hour and weekly windows. Inside Claude Code, `/usage` shows Claude only.
 
-`teste_login.py` testa o login com uma senha descartável e `teste_mcp.py` testa o MCP com um token descartável (precisa de `www/data` preenchida), num container `python:3.12-alpine` com `app/` e `www/` montados em `/srv`, ou na imagem do `Dockerfile` com `www/data` montada.
+### When does my Claude Code or Codex usage limit reset?
+Each limit shows its reset time next to the percentage left, for both the 5-hour and the weekly window.
 
-## Licença
+### How do I make my Claude Pro or ChatGPT Plus plan last longer?
+uso-ia does not increase any limit and we have not measured savings. It shows what is left, what has been spending it and how heavy each chat's context is, so you can choose what to run, where and when.
 
-[GPL-3.0](LICENSE).
+### How do I avoid hitting the limit in the middle of a task?
+Check before you start: the dashboard warns when the current pace would run out before the reset, and `uso_orcamento` lets your agent check too. It cannot guarantee a task fits.
+
+### Can I see Claude, Codex, Gemini and GLM limits in one place?
+Yes, with the computer version, for the tools you have installed and signed in. See [What each plan shows](#what-each-plan-shows) for what was not tested with real accounts.
+
+### Can my AI agent check the remaining quota before starting a task?
+Yes. Register the MCP server and tell the agent to call `uso_orcamento` before delegating.
+
+### Does checking the limits consume my quota?
+`claude -p /usage`, `codex app-server` and the GLM endpoint do not call a model. `agy` older than 1.5.22 would treat the request as a prompt, so uso-ia does not query it.
+
+### Does it work on Windows without WSL?
+The computer version is built for it and passes automated tests on Windows, but has not been tried with real accounts on Windows.
+
+### Does it count what I use on claude.ai, ChatGPT or my phone?
+The percentage includes it. In the server version, "external use" is a minimum estimate: what the plan percentage rose while nothing was running that uso-ia can see.
+
+### Do I need a server or agentes.chat?
+No. The computer version needs neither.
+
+### Is there a mobile app?
+No published app. On a phone browser you need HTTPS; the [computer guide](local/README.md#on-your-phone) describes a Tailscale setup that has not been tested.
+
+## Tests
+
+`python3 local/teste.py` and `python3 local/teste_painel.py` for the computer version. `teste_login.py` and `teste_mcp.py` test the server login and MCP with throwaway credentials, in a `python:3.12-alpine` container with `app/` and `www/` mounted at `/srv` (`teste_mcp.py` needs data in `www/data`).
+
+## License
+
+[GPL-3.0](LICENSE). uso-ia is an independent project, not affiliated with Anthropic, OpenAI, Google or Z.ai.
