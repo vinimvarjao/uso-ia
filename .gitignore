@@ -1,3 +1,4 @@
 www/data/
 config.json
 __pycache__/
+android/build/
