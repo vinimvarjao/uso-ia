@@ -14,7 +14,8 @@ Testado em Linux e, com programas e registros de mentira, no Windows do GitHub A
    ```
 
    Ele confere o Python (instala pelo `winget` só se você confirmar), registra o MCP no Claude Code e roda o diagnóstico, sempre perguntando antes.
-3. Cole no seu `CLAUDE.md`: `Antes de delegar trabalho a outra IA, chame uso_orcamento do MCP uso-ia.`
+3. Para abrir a tela: `py -3 local\painel.py` (veja [Painel no computador](#painel-no-computador)).
+4. Cole no seu `CLAUDE.md`: `Antes de delegar trabalho a outra IA, chame uso_orcamento do MCP uso-ia.`
 
 No Linux: `claude mcp add --scope user uso-ia -- python3 /caminho/uso-ia/local/mcp_local.py`.
 

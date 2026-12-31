@@ -66,4 +66,7 @@ Write-Host "O diagnóstico consulta o limite pelo claude e pelo codex e, se houv
 if (Confirma "Rodar o diagnóstico agora?") {
     & $python $servidor --diagnostico
 }
+Write-Host ""
+Write-Host "Para abrir o painel neste computador (pede usuário e senha na primeira vez):"
+Write-Host "  & `"$python`" `"$(Join-Path $aqui 'painel.py')`""
 exit 0
