@@ -12,6 +12,9 @@ BLOCO = 15 * 60  # o uso dentro das janelas vai em trechos de 15 minutos
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CCUSAGE = os.path.expanduser("~/.local/share/uso-ia/node_modules/.bin/ccusage")
 FUSO = "America/Fortaleza"
+def instante_de(texto):
+    return datetime.datetime.fromisoformat(texto.replace("Z", "+00:00"))  # antes do Python 3.11 o "Z" não era aceito
+
 def le_config():
     try:
         with open(os.environ.get("USOIA_CONFIG") or os.path.join(AQUI, "config.json"), encoding="utf-8") as f:
@@ -168,7 +171,7 @@ def claude(app, primeiro_dia):
                     d = json.loads(linha)
                     m = d["message"]
                     u = m["usage"]
-                    hora = datetime.datetime.fromisoformat(d["timestamp"])
+                    hora = instante_de(d["timestamp"])
                     dia = hora.astimezone(fuso).date().isoformat()
                 except (ValueError, KeyError, TypeError):
                     continue
@@ -217,7 +220,7 @@ def blocos_codex(corte):
                     if not u or info.get("total_token_usage") == anterior:  # o mesmo evento, repetido
                         continue
                     anterior = info.get("total_token_usage")
-                    instante = datetime.datetime.fromisoformat(d["timestamp"]).timestamp()
+                    instante = instante_de(d["timestamp"]).timestamp()
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue
                 if instante < corte:
@@ -254,7 +257,7 @@ def atividade():
                     if marca not in linha:
                         continue
                     try:
-                        t = datetime.datetime.fromisoformat(json.loads(linha)["timestamp"]).timestamp()
+                        t = instante_de(json.loads(linha)["timestamp"]).timestamp()
                     except (ValueError, KeyError, TypeError):
                         continue
                     if t > corte:
