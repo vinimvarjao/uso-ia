@@ -1,0 +1,9 @@
+{
+  "reserva_percent": 20,
+  "reservas": {},
+  "pastas_claude": {},
+  "glm": {
+    "perfil": "~/.claude-glm",
+    "comando": "claude glm"
+  }
+}

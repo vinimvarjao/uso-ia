@@ -9,6 +9,8 @@ Painel privado que junta, numa tela só, o uso dos seus planos de IA: o que roda
 - Um MCP só de leitura, para os seus agentes analisarem o uso e sugerirem otimizações.
 - Quanto cada chat está carregando de contexto, como isso cresceu e o que mais ocupa (estimativa por ferramenta, arquivos, mensagens e instruções), no geral, por pasta ou agente e por chat.
 
+Sem servidor? Só os limites dos planos, no próprio computador (inclusive Windows, com GLM): [local/](local/README.md).
+
 Sem dependências no servidor além do Docker e do Python 3. Feito para uma instalação pessoal; testado em Linux (PC e servidor).
 
 ## Como funciona
