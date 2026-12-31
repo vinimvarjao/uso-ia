@@ -137,6 +137,14 @@ try:
     assert "não atualizou" in limites.coleta(d, cfg={})["falhas"]["Claude"]
     os.remove(os.path.join(CASA, "claude-parado"))
 
+    # Leitura de quase 5 minutos não ganha mais 5 só porque o arquivo é novo.
+    quase = json.loads(json.dumps(d))
+    assert not limites.envelheceu(quase)
+    quase["contas"][0]["uso"]["at"] = "2000-01-01T00:00:00+00:00"
+    assert limites.envelheceu(quase)
+    quase["falhas"] = {quase["contas"][0]["conta"]: "já marcada"}
+    assert not limites.envelheceu(quase)
+
     # Plano com falha ou com janela vencida sai da recomendação.
     import mcp_local
     pasta_falha = os.path.join(CASA, "falha")

@@ -324,6 +324,16 @@ def renovou(guardado):
         return True
 
 
+def envelheceu(guardado, validade=VALIDADE):
+    """A validade conta da hora de cada leitura, não da hora em que o arquivo foi gravado.
+    Conta que falhou fica de fora: já sai marcada, e reler a cada consulta só atrasaria."""
+    try:
+        return any((agora() - datetime.datetime.fromisoformat(c["uso"]["at"])).total_seconds() >= validade
+                   for c in guardado["contas"] if c["conta"] not in guardado["falhas"])
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def dados(validade=VALIDADE):
     """O que está guardado, ou uma coleta nova se tiver mais de `validade` segundos."""
     arquivo = os.path.join(PASTA_DADOS, "pc.json")
@@ -333,7 +343,7 @@ def dados(validade=VALIDADE):
         idade = (agora() - datetime.datetime.fromisoformat(guardado["geradoEm"])).total_seconds()
     except (OSError, ValueError, KeyError, TypeError):
         guardado, idade = None, None
-    if idade is not None and 0 <= idade < validade and not renovou(guardado):
+    if idade is not None and 0 <= idade < validade and not renovou(guardado) and not envelheceu(guardado, validade):
         return guardado
     novo = coleta(guardado)
     try:
