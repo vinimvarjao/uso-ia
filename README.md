@@ -6,21 +6,21 @@
 
 For people on entry plans (Claude Pro, ChatGPT Plus, GLM Lite) or with several agents drawing from the same limit. Free software (GPL-3.0), no uso-ia account: it runs on your computer or your server.
 
-> The dashboard, MCP answers and terminal messages are in **Portuguese only**, with times in UTC-3. The documentation is also in English.
+> The dashboard and login are in English and Portuguese (following your browser, with a switch), in your device's time zone. **MCP answers and terminal messages are still Portuguese only**, with times in UTC-3, and daily totals are grouped by UTC-3 days.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark.png">
-  <img src="docs/img/dashboard-light.png" alt="uso-ia dashboard showing how much is left of the 5-hour and weekly limits of Claude, ChatGPT, Gemini and GLM, with a chart warning that the ChatGPT weekly limit will run out before it resets (made-up data)" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark-en.png">
+  <img src="docs/img/dashboard-light-en.png" alt="uso-ia dashboard showing how much is left of the 5-hour and weekly limits of Claude, ChatGPT, Gemini and GLM, with a chart warning that the ChatGPT weekly limit will run out before it resets (made-up data)" width="100%">
 </picture>
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-dark.png">
-  <img src="docs/img/phone-light.png" alt="The same dashboard at phone width: percentage left and reset time of each limit (made-up data)" width="320">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-dark-en.png">
+  <img src="docs/img/phone-light-en.png" alt="The same dashboard at phone width: percentage left and reset time of each limit (made-up data)" width="320">
 </picture>
 </p>
 
-*Screenshots of the real dashboard with made-up data. "54% livre" means 54% left; "renova" means resets.*
+*Screenshots of the real dashboard with made-up data.*
 
 uso-ia is an independent project, not affiliated with Anthropic, OpenAI, Google or Z.ai. Their names are used only to say what it works with.
 
@@ -66,7 +66,7 @@ In the server version, agentes.chat usage is added: by agent, task, plan and mod
 
 - **Tested:** Linux (computer and server) in the author's own setup; the computer version also runs automated tests on Windows and Linux in GitHub Actions, with fake programs and records.
 - **Not tested:** Windows with real accounts; Gemini (`agy`) with a real account; GLM is covered by automated tests but not confirmed here as working for your account type; phone access through Tailscale.
-- **Does not exist yet:** English interface, one-command server install, server version without agentes.chat, macOS support (never tried), a published Android app.
+- **Does not exist yet:** English MCP answers and terminal messages, one-command server install, server version without agentes.chat, macOS support (never tried), a published Android app.
 
 Several sources are undocumented formats and endpoints and may stop working after an update of those tools.
 
