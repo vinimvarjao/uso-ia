@@ -22,8 +22,6 @@ For people on entry plans (Claude Pro, ChatGPT Plus, GLM Lite) or with several a
 
 *Screenshots of the real dashboard with made-up data.*
 
-uso-ia is an independent project, not affiliated with Anthropic, OpenAI, Google or Z.ai. Their names are used only to say what it works with.
-
 ## Two ways to run it
 
 | | **On your computer** | **On a server** |
@@ -176,4 +174,4 @@ No published app. On a phone browser you need HTTPS; the [computer guide](local/
 
 ## License
 
-[GPL-3.0](LICENSE). uso-ia is an independent project, not affiliated with Anthropic, OpenAI, Google or Z.ai.
+[GPL-3.0](LICENSE).

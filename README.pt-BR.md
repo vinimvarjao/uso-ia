@@ -22,8 +22,6 @@ Para quem usa plano de entrada (Claude Pro, ChatGPT Plus, GLM Lite) ou tem vári
 
 *Capturas do painel de verdade, com dados inventados.*
 
-O uso-ia é um projeto independente, sem afiliação com Anthropic, OpenAI, Google ou Z.ai. Os nomes aparecem só para dizer com o que ele funciona.
-
 ## Duas formas de usar
 
 | | **No seu computador** | **Num servidor** |
@@ -176,4 +174,4 @@ Não há app publicado. No navegador do celular é preciso HTTPS; o [guia do com
 
 ## Licença
 
-[GPL-3.0](LICENSE). O uso-ia é um projeto independente, sem vínculo com Anthropic, OpenAI, Google ou Z.ai.
+[GPL-3.0](LICENSE).
