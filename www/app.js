@@ -14,7 +14,7 @@ const GATILHO = {dm: 'Conversa direta', mention: 'Menção em grupo', router: 'R
 const estado = {periodo: '7', de: '', ate: '', origem: 'tudo', grupo: 'quem', cache: false, recentes: 7};
 let linhas = [], blocos = [], contas = [], historico = [], atividade = [], gerado = {}, contextos = [], todosContextos = false, todoRanking = false, todosAchados = false;
 // O que está escolhido na aba Agora: o limite aberto ("plano|janela"), a janela mostrada e o filtro da visão geral.
-const visao = {aberto: null, qual: 'atual', tipo: 'todos'};
+const visao = {aberto: null, qual: 'atual', tipo: 'seven_day'};
 const largo = matchMedia('(min-width:70rem)');
 const DURA = {five_hour: 5 * 36e5, seven_day: 7 * 864e5}, NOME_JANELA = {five_hour: '5 horas', seven_day: 'semana'};
 const SEM_REGISTRO = /antigravity|gemini|opencode/i; // ferramentas que não gravam a que horas rodaram
