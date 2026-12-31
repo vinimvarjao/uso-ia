@@ -42,7 +42,7 @@ cd uso-ia
 python3 local/painel.py        # no Windows: py -3 local\painel.py
 ```
 
-Python 3.10 ou mais novo, sem mais nada a instalar para o painel. Você precisa da ferramenta oficial de linha de comando de cada plano que quiser ler, já logada.
+Python 3.10 ou mais novo, sem mais nada a instalar para o painel. Claude, ChatGPT e Gemini precisam da ferramenta oficial de linha de comando logada; o GLM, da chave de API do seu plano.
 
 ## O que cada plano mostra
 
@@ -57,7 +57,7 @@ Na versão de servidor entra também o uso do agentes.chat: por agente, tarefa, 
 
 ## O que mais faz
 
-- Ao abrir um limite, mostra o que rodou naquela janela e na anterior.
+- Ao abrir um limite, mostra o que rodou naquela janela e na anterior, até onde o histórico registrado alcança.
 - Aponta o que passou do dobro do próprio costume (rotina, agente ou pasta).
 - Mostra quanto contexto cada chat carrega e o que mais ocupa (estimativa). O contexto do Antigravity não é lido.
 - `uso_orcamento`: diz a um agente orquestrador qual plano usar, quanto ainda pode gastar sem mexer na reserva (padrão 20%) e quais evitar. É um aviso, não uma trava.
@@ -84,7 +84,7 @@ O uso-ia não extrai os tokens de login do Claude, do ChatGPT ou do Gemini. Nada
 
 - No computador, o painel só atende em `127.0.0.1` e guarda os arquivos na pasta `.uso-ia-local` da sua pasta pessoal.
 - Para ler os limites, o uso-ia roda a ferramenta de cada fornecedor; no GLM, envia a sua chave, por HTTPS, só a `api.z.ai` ou `open.bigmodel.cn`.
-- Na versão de servidor, o computador envia **ao seu próprio servidor** tokens, modelo, nome da pasta, título da sessão e percentual usado. O texto das conversas não sai do computador.
+- Na versão de servidor, o computador envia **ao seu próprio servidor**, por SSH: contagem de tokens, modelo, nomes de pastas, IDs e títulos de sessão, horários de atividade e de renovação, percentual usado, tamanho do contexto com nomes de ferramentas e conectores, o comando usado em cada conta e as reservas. O conteúdo das conversas não é enviado, mas **os títulos podem conter trechos do que você digitou**.
 - `www/data/` tem os títulos dos seus chats. Está no `.gitignore`; não publique. Quem tem o token do MCP lê nomes de pastas, de agentes e títulos de chats.
 
 ## Instalação no servidor
@@ -141,7 +141,7 @@ Rode `token.sh` de novo para trocar o token. Outros clientes que aceitem MCP por
 Rode `python3 local/painel.py` (painel) ou `python3 local/mcp_local.py --diagnostico` (terminal). Os dois mostram as janelas de 5 horas e da semana. Dentro do Claude Code, o `/usage` mostra só o Claude.
 
 ### Quando renova o limite do Claude Code ou do Codex?
-Cada limite mostra o horário de renovação junto do percentual livre, na janela de 5 horas e na da semana.
+Cada limite mostra o horário de renovação junto do percentual livre, nas janelas de 5 horas e da semana, sempre que a fonte informa esse horário.
 
 ### Como fazer o plano Claude Pro ou ChatGPT Plus render mais?
 O uso-ia não aumenta limite nenhum e não medimos economia. Ele mostra quanto resta, o que anda gastando e o peso do contexto de cada chat, para você escolher o que rodar, onde e quando.
@@ -156,7 +156,7 @@ Sim, na versão do computador, para as ferramentas instaladas e logadas. Veja [O
 Sim. Registre o MCP e peça ao agente para chamar `uso_orcamento` antes de delegar.
 
 ### Consultar o limite gasta a minha cota?
-`claude -p /usage`, `codex app-server` e o endereço do GLM não chamam modelo. O `agy` anterior à 1.5.22 trataria o pedido como um prompt, por isso o uso-ia não o consulta.
+O uso-ia não envia prompt: roda os comandos de consumo de cada ferramenta e, no GLM, um pedido de cota. Não medimos se algum fornecedor conta essas consultas. O `agy` só é consultado se `agy --version` devolver um número de versão puro, 1.5.22 ou mais novo, porque versões antigas tratariam o pedido como prompt; isso não foi testado com conta real.
 
 ### Funciona no Windows sem WSL?
 A versão do computador foi feita para isso e passa nos testes automáticos no Windows, mas ainda não foi usada com contas reais no Windows.

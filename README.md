@@ -42,7 +42,7 @@ cd uso-ia
 python3 local/painel.py        # Windows: py -3 local\painel.py
 ```
 
-Python 3.10 or newer and nothing else to install for the dashboard. You need the official command-line tool of each plan you want to read, already signed in.
+Python 3.10 or newer and nothing else to install for the dashboard. Claude, ChatGPT and Gemini need their official command-line tool, signed in; GLM needs your plan's API key.
 
 ## What each plan shows
 
@@ -57,7 +57,7 @@ In the server version, agentes.chat usage is added: by agent, task, plan and mod
 
 ## What else it does
 
-- Open a limit to see what ran in that window and the previous one.
+- Open a limit to see what ran in that window and in the previous one, as far as the recorded history goes.
 - Flags what went past twice its usual spend (routine, agent or folder).
 - Shows how much context each chat carries and what takes the most space (estimate). Antigravity context is not read.
 - `uso_orcamento`: tells an orchestrating agent which plan to use, how much it may still spend while keeping a reserve (default 20%), and which to avoid. It is advice, not a hard lock.
@@ -84,7 +84,7 @@ uso-ia does not extract your Claude, ChatGPT or Gemini sign-in tokens. None of t
 
 - On your computer, the dashboard listens only on `127.0.0.1` and keeps its files in `.uso-ia-local` in your home folder.
 - To read limits, uso-ia runs each vendor's own tool; for GLM it sends your key, over HTTPS, only to `api.z.ai` or `open.bigmodel.cn`.
-- In the server version, your computer sends **your own server** tokens, model, folder name, session title and percentage used. Conversation text stays on the computer.
+- In the server version, your computer sends **your own server**, over SSH: token counts, model, folder names, session IDs and titles, activity and reset times, percentage used, context sizes with tool and connector names, the command used for each account and your reserves. Conversation content is not sent, but **titles can contain excerpts of what you typed**.
 - `www/data/` contains your chat titles. It is in `.gitignore`; do not publish it. Anyone with the MCP token can read folder names, agent names and chat titles.
 
 ## Server install
@@ -141,7 +141,7 @@ Run `token.sh` again to replace the token. Other clients that support MCP over H
 Run `python3 local/painel.py` (dashboard) or `python3 local/mcp_local.py --diagnostico` (terminal). Both show the 5-hour and weekly windows. Inside Claude Code, `/usage` shows Claude only.
 
 ### When does my Claude Code or Codex usage limit reset?
-Each limit shows its reset time next to the percentage left, for both the 5-hour and the weekly window.
+Each limit shows its reset time next to the percentage left, for the 5-hour and weekly windows, whenever the source returns it.
 
 ### How do I make my Claude Pro or ChatGPT Plus plan last longer?
 uso-ia does not increase any limit and we have not measured savings. It shows what is left, what has been spending it and how heavy each chat's context is, so you can choose what to run, where and when.
@@ -156,7 +156,7 @@ Yes, with the computer version, for the tools you have installed and signed in. 
 Yes. Register the MCP server and tell the agent to call `uso_orcamento` before delegating.
 
 ### Does checking the limits consume my quota?
-`claude -p /usage`, `codex app-server` and the GLM endpoint do not call a model. `agy` older than 1.5.22 would treat the request as a prompt, so uso-ia does not query it.
+uso-ia sends no prompt: it runs the usage commands of each tool and, for GLM, a quota request. We have not measured whether a provider counts them. `agy` is only queried if `agy --version` returns a plain version number of 1.5.22 or newer, because older versions would treat the request as a prompt; this has not been tried with a real account.
 
 ### Does it work on Windows without WSL?
 The computer version is built for it and passes automated tests on Windows, but has not been tried with real accounts on Windows.

@@ -29,17 +29,17 @@ py -3 local\painel.py
 
 (No Linux, `python3 local/painel.py`.) Na primeira vez pede um usuário e uma senha de 12 caracteres ou mais, guardados só neste computador. Abre `http://127.0.0.1:8790`, atualiza a cada 5 minutos e fecha com Ctrl+C ou fechando a janela. `--senha` troca a senha.
 
-Só o próprio computador alcança esse endereço. Fica de fora, nesta versão: bots do agentes.chat, OpenBot, o gasto do Gemini e o limite dos planos dos bots. Do Gemini aparece só o limite (pelo `agy`).
+Só o próprio computador alcança esse endereço, e da senha fica guardado só o hash. Fica de fora, nesta versão: bots do agentes.chat, OpenBot, o gasto do Gemini e o limite dos planos dos bots. Do Gemini aparece só o limite (pelo `agy`).
 
 ### No celular
 
-O app Android (e o navegador do celular) precisam de `https`. Sem abrir porta no roteador, o caminho é uma rede privada como o [Tailscale](https://tailscale.com/kb/1242/tailscale-serve): instale no computador e no celular, com a mesma conta, e no computador rode
+O navegador do celular precisa de `https`. Sem abrir porta no roteador, o caminho é uma rede privada como o [Tailscale](https://tailscale.com/kb/1242/tailscale-serve): instale no computador e no celular, com a mesma conta, e no computador rode
 
 ```powershell
 tailscale serve --bg 8790
 ```
 
-Ele mostra um endereço `https://nome-do-pc.sua-rede.ts.net`; digite-o no app. Ele só abre dentro da sua rede Tailscale. Se essa rede é dividida com outras pessoas, elas também chegam à tela de login (a não ser que as regras de acesso da rede impeçam): a senha é o que protege. Para desligar: `tailscale serve reset` (apaga também outras publicações do `serve`). Não use `tailscale funnel`, que publica na internet. O computador precisa estar ligado, com o painel aberto. Ainda não testado.
+Ele mostra um endereço `https://nome-do-pc.sua-rede.ts.net`; abra-o no navegador dos seus próprios aparelhos. Quem mais tiver acesso à sua rede Tailscale chega à tela de login, então use uma senha forte. Para desligar: `tailscale serve reset` (apaga também outras publicações do `serve`). Não use `tailscale funnel`, que publica na internet. O computador precisa estar ligado, com o painel aberto. Ainda não testado.
 
 ## Conferir
 
@@ -56,13 +56,13 @@ Mostra os programas achados e os limites, sem chaves. Se for mandar a saída par
 | `uso_orcamento` | qual plano usar e com qual comando, quanto ainda pode gastar sem passar da reserva e quais evitar |
 | `uso_planos` | janelas de 5 horas e da semana: usado, livre e quando renova |
 
-A leitura vale por 5 minutos; depois disso a consulta seguinte lê de novo (pode levar alguns segundos). Os horários saem no fuso de Fortaleza (UTC-3).
+Uma leitura é reaproveitada por até 5 minutos (menos, se uma janela renovar antes); depois a consulta seguinte lê de novo, o que pode levar alguns segundos. Os horários saem no fuso de Fortaleza (UTC-3).
 
 ## De onde vêm os números
 
-- **Claude:** `claude -p /usage`, que não chama o modelo, e o valor que o Claude Code guarda em `.claude.json`. Esse formato não é documentado.
+- **Claude:** `claude -p /usage`, um comando de consumo (o uso-ia não envia prompt), e o valor que o Claude Code guarda em `.claude.json`. Esse formato não é documentado.
 - **ChatGPT:** `codex app-server` (`account/rateLimits/read`), o programa do próprio Codex.
-- **Gemini:** `agy usage --json`, da Antigravity CLI 1.5.22 ou mais nova (versão antiga não é consultada, para não gastar cota). Usa o login do próprio `agy`; o formato não é documentado e não foi testado com uma conta real.
+- **Gemini:** `agy usage --json`, só quando `agy --version` devolve um número de versão puro, 1.5.22 ou mais novo. Usa o login do próprio `agy`; o formato não é documentado e não foi testado com uma conta real.
 - **GLM:** `GET /api/monitor/usage/quota/limit` na Z.ai (ou Zhipu), o endereço que o plugin oficial [glm-plan-usage](https://github.com/zai-org/zai-coding-plugins) usa. Não é uma API documentada e pode mudar.
 
 ## GLM
