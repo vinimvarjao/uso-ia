@@ -10,6 +10,7 @@ PASTA_DADOS = os.path.join(os.path.expanduser("~"), ".uso-ia-local")
 HOSTS_GLM = ("api.z.ai", "open.bigmodel.cn")  # a chave do GLM só é enviada a estes
 ESQUEMAS_GLM = ("https",)
 PRAZO = 60
+VALIDADE = 300  # segundos que uma leitura vale
 
 
 def casa(caminho):
@@ -117,6 +118,8 @@ def claude(pasta, conta, binario):
     if not janelas:
         raise LookupError("o Claude Code não informou nenhuma janela de limite")
     resultado = leitura(conta, lido, janelas)
+    if not falha and (agora() - lido).total_seconds() > VALIDADE:
+        falha = "o claude /usage não atualizou o percentual"
     if falha:  # o número é o da última vez que deu certo
         resultado["aviso"] = falha
     return resultado
@@ -321,7 +324,7 @@ def renovou(guardado):
         return True
 
 
-def dados(validade=300):
+def dados(validade=VALIDADE):
     """O que está guardado, ou uma coleta nova se tiver mais de `validade` segundos."""
     arquivo = os.path.join(PASTA_DADOS, "pc.json")
     try:
@@ -333,11 +336,14 @@ def dados(validade=300):
     if idade is not None and 0 <= idade < validade and not renovou(guardado):
         return guardado
     novo = coleta(guardado)
-    os.makedirs(PASTA_DADOS, exist_ok=True)
-    temporario = f"{arquivo}.{os.getpid()}.tmp"
-    with open(temporario, "w", encoding="ascii") as f:
-        json.dump(novo, f)  # só ASCII: o mcp.py lê sem informar a codificação
-    os.replace(temporario, arquivo)
+    try:
+        os.makedirs(PASTA_DADOS, exist_ok=True)
+        temporario = f"{arquivo}.{os.getpid()}.tmp"
+        with open(temporario, "w", encoding="ascii") as f:
+            json.dump(novo, f)
+        os.replace(temporario, arquivo)
+    except OSError:  # no Windows, outra sessão lendo o arquivo impede a troca; a resposta não depende dela
+        pass
     return novo
 
 

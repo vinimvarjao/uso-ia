@@ -37,6 +37,7 @@ falso("claude", f"""
 import json, os, sys, time
 if "ANTHROPIC_BASE_URL" in os.environ: sys.exit(3)
 if os.path.exists(os.path.join(os.path.expanduser("~"), "claude-falha")): sys.exit(1)
+if os.path.exists(os.path.join(os.path.expanduser("~"), "claude-parado")): sys.exit(0)
 if sys.argv[1:2] == ["-p"]:
     cache = {{"fetchedAtMs": time.time() * 1000, "utilization": {{"five_hour": {{"utilization": 12.4, "resets_at": "2999-01-01T00:00:00Z"}},
              "seven_day": {{"utilization": 90, "resets_at": "2999-01-02T00:00:00+00:00"}}}}}}
@@ -126,6 +127,16 @@ try:
     os.remove(os.path.join(CASA, "claude-falha"))
     assert "código 1" in d3["falhas"]["Claude"] and "aviso" not in json.dumps(d3["contas"]), d3["falhas"]
 
+    # /usage "deu certo" mas não atualizou: cache velho não passa por atual.
+    arquivo = os.path.join(CASA, ".claude.json")
+    with open(arquivo, encoding="utf-8") as f:
+        parado = json.load(f)
+    parado["cachedUsageUtilization"]["fetchedAtMs"] -= 12 * 60_000
+    grava(arquivo, json.dumps(parado))
+    grava(os.path.join(CASA, "claude-parado"), "1")
+    assert "não atualizou" in limites.coleta(d, cfg={})["falhas"]["Claude"]
+    os.remove(os.path.join(CASA, "claude-parado"))
+
     # Plano com falha ou com janela vencida sai da recomendação.
     import mcp_local
     pasta_falha = os.path.join(CASA, "falha")
@@ -141,6 +152,15 @@ try:
     contas = {c["plano"]: c for c in o["contas"]}
     assert contas["GLM"]["situacao"] == contas["ChatGPT"]["situacao"] == "evitar", contas
     assert o["recomendacao"] is None, o["recomendacao"]
+    assert contas["GLM"]["usado_percent"] is None and contas["GLM"]["pode_gastar_mais_percent"] == 0, contas["GLM"]
+
+    # A resposta sai de uma coleta só, mesmo que outra sessão regrave o arquivo no meio.
+    real, mcp_local.limites.dados = mcp_local.limites.dados, lambda: {**d, "falhas": {"ChatGPT": "caiu"}}
+    grava(os.path.join(limites.PASTA_DADOS, "pc.json"), json.dumps({"contas": []}))
+    r = json.loads(mcp_local.chama("uso_orcamento", {})["content"][0]["text"])
+    mcp_local.limites.dados = real
+    assert {c["plano"] for c in r["contas"]} == {"Claude", "ChatGPT", "GLM"}, r
+    assert r["sem_leitura"] == {"ChatGPT": "caiu"} and r["recomendacao"]["plano"] != "ChatGPT", r
 
     # Um filho que continua vivo segurando a saída não trava a leitura do codex.
     preso = falso("codex-preso", "import subprocess, sys\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)'])\n")

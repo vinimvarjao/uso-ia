@@ -2,7 +2,7 @@
 
 Usa as mesmas contas do MCP do painel (app/mcp.py).
 """
-import json, os, sys
+import json, os, sys, tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
 import limites
@@ -42,14 +42,23 @@ def desconfia(resultado, d, falhas):
     estado = mcp.estado_dos_planos(d)
     for c in resultado["contas"]:
         motivo = falhas.get(c["plano"])
-        if not motivo and any(j["venceu"] for j in estado[c["plano"]]["janelas"].values()):
-            motivo = "uma janela já passou da hora de renovar e não há leitura depois disso"
-        if motivo and c["situacao"] == "pode":
-            c["situacao"], c["motivo"] = "evitar", f"Sem leitura atual: {motivo}."
-            c["pode_gastar_mais_percent"] = 0
+        if any(j["venceu"] for j in estado[c["plano"]]["janelas"].values()):
+            motivo = motivo or "uma janela já passou da hora de renovar e não há leitura depois disso"
+            c["usado_percent"] = c["renova"] = None  # o zero seria suposição
+        if motivo:
+            c["situacao"] = "parar" if c["situacao"] == "parar" else "evitar"
+            c["motivo"], c["pode_gastar_mais_percent"] = f"Sem leitura atual: {motivo}.", 0
     melhor = max((c for c in resultado["contas"] if c["situacao"] == "pode" and c["executores"]),
                  key=lambda c: c["pode_gastar_mais_percent"], default=None)
     resultado["recomendacao"] = melhor and {k: melhor[k] for k in ("plano", "executores", "pode_gastar_mais_percent")}
+
+
+def retrato(coletado):
+    """Os dados de uma coleta só: outra sessão pode regravar o arquivo guardado enquanto esta responde."""
+    with tempfile.TemporaryDirectory() as pasta:
+        with open(os.path.join(pasta, "pc.json"), "w", encoding="ascii") as f:
+            json.dump(coletado, f)  # só ASCII: o mcp.py lê sem informar a codificação
+        return mcp.Dados(pasta)
 
 
 def chama(nome, argumentos):
@@ -60,8 +69,8 @@ def chama(nome, argumentos):
         aceitos = next(f for f in FERRAMENTAS if f["name"] == nome)["inputSchema"]["properties"]
         if set(argumentos) - set(aceitos):
             raise ValueError(f"Argumento desconhecido. Aceitos: {', '.join(aceitos)}.")
-        falhas = limites.dados()["falhas"]
-        d = mcp.Dados(limites.PASTA_DADOS)
+        coletado = limites.dados()
+        falhas, d = coletado["falhas"], retrato(coletado)
         resultado = funcao(d, argumentos)
         if nome == "uso_orcamento":
             desconfia(resultado, d, falhas)
