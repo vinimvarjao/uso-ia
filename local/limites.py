@@ -37,16 +37,18 @@ def agy(conta, binario):
     if not binario:
         raise LookupError("o comando agy não foi encontrado")
     try:
-        _, texto = roda([binario, "--version"], 30, cwd=AQUI)
-        versao_lida = re.search(r"(\d+)\.(\d+)\.(\d+)", texto)
-        # Em versão antiga o pedido de consumo vira um prompt e gasta cota: sem certeza da versão, não roda.
-        if not versao_lida or tuple(map(int, versao_lida.groups())) < (1, 5, 22):
+        codigo, texto = roda([binario, "--version"], 30, cwd=AQUI)
+        versoes = [tuple(map(int, v)) for v in re.findall(r"(\d+)\.(\d+)\.(\d+)", texto)]
+        # Em versão antiga o pedido de consumo vira um prompt e gasta cota: na dúvida (erro, ou alguma
+        # versão antiga no texto), não roda.
+        if codigo or not versoes or min(versoes) < (1, 5, 22):
             raise LookupError("atualize o agy para 1.5.22 ou mais novo (versão antiga não é consultada)")
         _, texto = roda([binario, "usage", "--json"], cwd=AQUI)
         resposta, _ = json.JSONDecoder().raw_decode(texto[max(0, texto.find("{")):])
         grupos = resposta["command"]["data"]["groups"]
-        # A agy também tem cota de outros modelos: vale o grupo do Gemini, se houver.
-        grupos = [g for g in grupos if "gemini" in str(g.get("name", "")).lower()] or grupos
+        # A agy também tem cota de outros modelos (Claude, GPT): só conta o que for do Gemini.
+        grupos = [g for g in grupos if "gemini" in str(g.get("name", "")).lower()
+                  or any("gemini" in str(b.get("id", "")).lower() for b in g.get("buckets") or [])]
         piores = {}
         for balde in (b for g in grupos for b in g.get("buckets") or []):
             kind = {"5h": "five_hour", "weekly": "seven_day"}.get(balde.get("window"))

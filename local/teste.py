@@ -206,7 +206,7 @@ try:
         return falso(nome, f"""
 import sys
 if sys.argv[1:] == ["--version"]:
-    print("agy {versao}")
+    print({("agy " + versao)!r})
 else:
     open({marca!r}, "w").close()
     print("aviso qualquer")
@@ -220,6 +220,12 @@ else:
     os.remove(marca)
     a = limites.coleta(cfg={"agy": agy_falso("agy-velho", "1.5.15")})
     assert "atualize" in a["falhas"]["Gemini"] and not os.path.exists(marca), a["falhas"]
+    for i, ruim in enumerate(("erro: precisa da 9.0.0\\nagy 1.5.15", "1.5.22 disponivel, instalado 1.5.15")):
+        a = limites.coleta(cfg={"agy": agy_falso(f"agy-duvida{i}", ruim)})
+        assert "atualize" in a["falhas"]["Gemini"] and not os.path.exists(marca), (ruim, a["falhas"])
+    resposta = json.dumps({"command": {"data": {"groups": baldes(0.2, 0.2)[1:]}}})
+    a = limites.coleta(cfg={"agy": agy_falso("agy-sem-gemini", "1.5.22")})
+    assert "Gemini" in a["falhas"] and not [c for c in a["contas"] if c["conta"] == "Gemini"], a
     assert "Gemini" not in [e["conta"] for e in limites.coleta(cfg={})["executores"]]  # sem agy, nada muda
 
     # Endereço fora da lista nunca recebe a chave.
