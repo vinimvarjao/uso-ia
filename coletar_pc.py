@@ -14,7 +14,7 @@ CCUSAGE = os.path.expanduser("~/.local/share/uso-ia/node_modules/.bin/ccusage")
 FUSO = "America/Fortaleza"
 def le_config():
     try:
-        with open(os.path.join(AQUI, "config.json")) as f:
+        with open(os.environ.get("USOIA_CONFIG") or os.path.join(AQUI, "config.json"), encoding="utf-8") as f:
             return json.load(f)
     except OSError:
         sys.exit("Falta o config.json: copie o config.exemplo.json e preencha.")
@@ -60,7 +60,8 @@ def projeto_de(cwd):
         return "sem projeto"
     if "scratch-workspaces" in cwd or "/.t3/scratch/" in cwd:
         return "conversas sem pasta"
-    casa = os.path.expanduser("~")
+    casa = os.path.expanduser("~").replace("\\", "/")
+    cwd = cwd.replace("\\", "/")  # no Windows os registros trazem barra invertida
     resto = cwd[len(casa):].strip("/") if cwd.startswith(casa) else cwd.strip("/")
     partes = resto.split("/")
     if partes[:2] == [".t3", "worktrees"] and len(partes) > 2:  # .t3/worktrees/<repositório>/<branch>
@@ -114,6 +115,15 @@ def do_app():
         saida[d.get("cliSessionId")] = (d.get("title"), pai.get("title"), pai.get("cliSessionId"))
     return saida
 
+def criacao(arquivos):
+    """[(quando o arquivo nasceu, arquivo)]."""
+    if os.name == "nt":  # st_birthtime a partir do Python 3.12; antes, no Windows, st_ctime é a criação
+        return [(int(getattr(s := os.stat(a), "st_birthtime", s.st_ctime)), a) for a in arquivos]
+    if not arquivos:
+        return []
+    saida = subprocess.run(["stat", "-c", "%W\t%n", "--", *arquivos], capture_output=True, text=True).stdout
+    return [(int(quando), arq) for quando, arq in (linha.split("\t", 1) for linha in saida.splitlines())]
+
 def claude(app, primeiro_dia):
     """Uso do Claude Code por sessão, dia e modelo.
 
@@ -133,10 +143,8 @@ def claude(app, primeiro_dia):
         sid = sessao_de(arq)
         hora = os.stat(arq).st_mtime
         nasceu.setdefault(sid, hora)
-    saida = subprocess.run(["stat", "-c", "%W\t%n", "--", *arquivos], capture_output=True, text=True).stdout
     nascimento = {}
-    for linha in saida.splitlines():
-        quando, arq = linha.split("\t", 1)
+    for quando, arq in criacao(arquivos):
         if len(partes_de(arq)) == 2:
             nascimento[sessao_de(arq)] = int(quando)
 
@@ -221,6 +229,8 @@ def blocos_codex(corte):
     return [(*chave, n, c) for chave, (n, c) in trechos.items() if n or c]
 
 def ccusage(dia):
+    if CONFIG.get("sem_ccusage"):
+        return []
     # O serviço do systemd não herda o PATH do terminal: com Node por fnm ou nvm, informe a pasta em "node".
     node = os.path.expanduser(CONFIG.get("node") or "")
     env = dict(os.environ, DO_NOT_TRACK="1", PATH=os.pathsep.join(filter(None, [node, os.environ.get("PATH", "")])))
@@ -412,7 +422,7 @@ def main():
                 linha(s["agent"], s["period"], dia, m["modelName"],
                       m.get("inputTokens", 0) + m.get("outputTokens", 0) + m.get("cacheCreationTokens", 0),
                       m.get("cacheReadTokens", 0))
-    dados = {"raiz": RAIZ, "linhas": linhas, "blocos": blocos, "atividade": atividade(), "contextos": contextos(meta, app), "contas": limites(), **do_orcamento(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    dados = {"raiz": RAIZ, "linhas": linhas, "blocos": blocos, "atividade": atividade(), "contextos": contextos(meta, app), "contas": [] if CONFIG.get("sem_limites") else limites(), **do_orcamento(), "geradoEm": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     texto = json.dumps(dados, ensure_ascii=False)
     if len(sys.argv) > 1:
         open(sys.argv[1], "w").write(texto)
