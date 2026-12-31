@@ -55,7 +55,7 @@ def categoria(nome):
     return CATEGORIAS.get(nome, nome)
 
 
-TEXTOS = {"  {0}: {1}% usado, renova {2}": "  {0}: {1}% used, resets {2}",
+TEXTOS = {"5 horas": "5 hours", "semana": "week", "  {0}: {1}% usado, renova {2}": "  {0}: {1}% used, resets {2}",
           "%d/%m %H:%M": "%m/%d %H:%M",
           "sem data": "no date",
           "\nNenhum plano encontrado neste computador.": "\nNo plan found on this computer.",

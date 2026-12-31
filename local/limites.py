@@ -434,7 +434,7 @@ def diagnostico():
     for c in d["contas"]:
         print(T('\n{0} (lido em {1})').format(c['conta'], c['uso']['at']))
         for w in c["uso"]["windows"]:
-            nome = "5 horas" if w["kind"] == "five_hour" else "semana"
+            nome = T("5 horas") if w["kind"] == "five_hour" else T("semana")
             volta = datetime.datetime.fromisoformat(w["resetsAt"].replace("Z", "+00:00")).astimezone() if w["resetsAt"] else None
             print(T("  {0}: {1}% usado, renova {2}").format(nome, w['usedPercent'], volta.strftime(T('%d/%m %H:%M')) if volta else T('sem data')))
     for conta, motivo in d["falhas"].items():
