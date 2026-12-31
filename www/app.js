@@ -60,15 +60,16 @@ function divide(plano, janela, fim, usado) {
 const valor = l => l.novo + (estado.cache ? l.cache : 0);
 const soma = ls => ls.reduce((a, l) => a + valor(l), 0);
 function agrupa(ls, chave) { const m = new Map(); for (const l of ls) { const k = chave(l); if (!m.has(k)) m.set(k, []); m.get(k).push(l); } return m; }
-function diasAtras(n) { const r = []; for (let i = n - 1; i >= 0; i--) r.push(diaDe(Date.now() - i * 864e5)); return r; }
-const soDia = s => new Date(s + 'T12:00:00').getTime();
-function intervalo(de, ate) { const r = []; for (let t = soDia(de); t <= soDia(ate); t += 864e5) r.push(diaDe(t)); return r; }
+// Conta por calendário, não por 24 horas: onde há horário de verão um dia pode ter 23 ou 25.
+const maisDias = (dia, n) => { const d = new Date(dia + 'T12:00:00'); d.setDate(d.getDate() + n); return diaDe(d); };
+function diasAtras(n) { const r = [], hoje = diaDe(Date.now()); for (let i = n - 1; i >= 0; i--) r.push(maisDias(hoje, -i)); return r; }
+function intervalo(de, ate) { const r = []; for (let d = de; d <= ate; d = maisDias(d, 1)) r.push(d); return r; }
 function diasDoPeriodo() {
-  const p = estado.periodo, hoje = diaDe(Date.now()), ontem = diaDe(Date.now() - 864e5);
+  const p = estado.periodo, hoje = diaDe(Date.now()), ontem = maisDias(hoje, -1);
   if (p === 'hoje') return [hoje];
   if (p === 'ontem') return [ontem];
   if (p === 'mes') return intervalo(hoje.slice(0, 8) + '01', hoje);
-  if (p === 'mespassado') { const fim = diaDe(soDia(hoje.slice(0, 8) + '01') - 864e5); return intervalo(fim.slice(0, 8) + '01', fim); }
+  if (p === 'mespassado') { const fim = maisDias(hoje.slice(0, 8) + '01', -1); return intervalo(fim.slice(0, 8) + '01', fim); }
   if (p === 'livre') { const a = estado.de || hoje, b = estado.ate || hoje; return intervalo(a < b ? a : b, a < b ? b : a).slice(-366); }
   return diasAtras(Number(p));
 }
@@ -282,7 +283,7 @@ function anormal() {
     const porDia = agrupa(ls, l => l.dia);
     for (const d of recentes) {
       if (!porDia.has(d)) continue;
-      const v = porDia.get(d).reduce((a, l) => a + l.novo, 0), limite = diaDe(new Date(d + 'T12:00:00') - 14 * 864e5);
+      const v = porDia.get(d).reduce((a, l) => a + l.novo, 0), limite = maisDias(d, -14);
       const antes = [...porDia].filter(([k]) => k < d && k >= limite).map(([, x]) => x.reduce((a, l) => a + l.novo, 0));
       if (antes.length < 3) continue;
       const costume = mediana(antes);
@@ -315,7 +316,7 @@ function cabecalho() {
 function grafico() {
   const escolhidos = diasDoPeriodo(), marcados = new Set(escolhidos);
   // Com um dia só, os seis anteriores aparecem apagados, para comparar.
-  const dias = escolhidos.length >= 7 ? escolhidos : intervalo(diaDe(soDia(escolhidos.at(-1)) - 6 * 864e5), escolhidos.at(-1));
+  const dias = escolhidos.length >= 7 ? escolhidos : intervalo(maisDias(escolhidos.at(-1), -6), escolhidos.at(-1));
   const visiveis = new Set(dias);
   colunas = agrupa(linhas.filter(l => visiveis.has(l.dia) && daOrigem(l)), l => l.dia);
   const max = Math.max(1, ...dias.map(d => soma(colunas.get(d) || [])));
@@ -478,7 +479,7 @@ async function carrega() {
   const nomes = new Set([...(ag?.planos || []), ...(pc?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
   PLANOS = [...[...nomes].slice(0, 7), tr('Outros', 'Other')];
   for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const l of d?.linhas || []) {
-    linhas.push({...l, origem, rotina: origem === 'agentes' && !!l.tarefa, dia: diaDe(l.at), plano: planoDe(l.conta),
+    linhas.push({...l, origem, rotina: origem === 'agentes' && !!l.tarefa, dia: l.at.endsWith('T12:00:00-03:00') ? l.at.slice(0, 10) : diaDe(l.at), plano: planoDe(l.conta),
       quem: l.quem || tr('sem agente', 'no agent'), tarefa: l.tarefa || (origem === 'pc' ? tr('Sessão sem título', 'Untitled session') : GATILHO[l.gatilho] || tr('Outros', 'Other'))});
   }
   blocos = [];
@@ -533,7 +534,7 @@ $('#grafico').addEventListener('pointerover', e => { const c = e.target.closest(
 $('#grafico').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') escondeDia(); });
 $('#grafico').addEventListener('focusin', e => { const c = e.target.closest('.col'); if (c) mostraDia(c); });
 for (const id of ['de', 'ate']) {
-  $('#' + id).min = diaDe(Date.now() - 89 * 864e5);
+  $('#' + id).min = maisDias(diaDe(Date.now()), -89);
   $('#' + id).max = diaDe(Date.now());
   $('#' + id).addEventListener('change', e => { estado[id] = e.target.value; desenha(); });
 }
