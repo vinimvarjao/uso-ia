@@ -43,7 +43,7 @@ if (-not $python) {
 }
 Write-Host "Python: $python"
 
-foreach ($par in @(@('claude', 'https://code.claude.com/docs/en/setup'), @('codex', 'https://developers.openai.com/codex/cli'))) {
+foreach ($par in @(@('claude', 'https://code.claude.com/docs/en/setup'), @('codex', 'https://developers.openai.com/codex/cli'), @('agy', 'https://antigravity.google/download/'))) {
     if (Get-Command $par[0] -ErrorAction SilentlyContinue) { Write-Host "$($par[0]): encontrado" }
     else { Write-Host "$($par[0]): não encontrado. Se você usa, veja $($par[1])" }
 }

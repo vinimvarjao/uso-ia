@@ -60,6 +60,7 @@ A leitura vale por 5 minutos; depois disso a consulta seguinte lê de novo (pode
 
 - **Claude:** `claude -p /usage`, que não chama o modelo, e o valor que o Claude Code guarda em `.claude.json`. Esse formato não é documentado.
 - **ChatGPT:** `codex app-server` (`account/rateLimits/read`), o programa do próprio Codex.
+- **Gemini:** `agy usage --json`, da Antigravity CLI 1.5.22 ou mais nova (versão antiga não é consultada, para não gastar cota). Usa o login do próprio `agy`; o formato não é documentado e não foi testado com uma conta real.
 - **GLM:** `GET /api/monitor/usage/quota/limit` na Z.ai (ou Zhipu), o endereço que o plugin oficial [glm-plan-usage](https://github.com/zai-org/zai-coding-plugins) usa. Não é uma API documentada e pode mudar.
 
 ## GLM
