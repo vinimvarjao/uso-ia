@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Roda no PC. Junta o uso local (ccusage) e envia só números, projeto e título à VPS."""
-import datetime, glob, json, os, shutil, subprocess, sys, threading
+import datetime, glob, json, os, shutil, sqlite3, subprocess, sys, threading
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # o -I tira a pasta do script do caminho
@@ -31,14 +31,40 @@ def registros(*partes):
     """Arquivos de todas as pastas do Claude Code."""
     return [a for base in CLAUDES for a in glob.glob(os.path.join(base, "projects", *partes), recursive=True)]
 
+def registros_codex():
+    """(id, arquivo) das sessões do Codex, inclusive as arquivadas. O id é o mesmo "period" do ccusage."""
+    for pasta in ("~/.codex/sessions", "~/.codex/archived_sessions"):
+        raiz = os.path.expanduser(pasta)
+        for arq in glob.glob(raiz + "/**/*.jsonl", recursive=True):
+            yield os.path.relpath(arq, raiz)[:-6], arq
+
+def titulos_t3():
+    """id da sessão do Codex -> título no T3 Code. O banco é interno do T3: se mudar, fica sem título."""
+    banco = os.path.expanduser("~/.t3/userdata/statev2.sqlite")
+    if not os.path.exists(banco):
+        return {}
+    try:
+        con = sqlite3.connect(f"file:{banco}?mode=ro", uri=True, timeout=5)
+        try:
+            linhas = con.execute("select p.payload_json, t.title from orchestration_v2_projection_provider_threads p "
+                                 "join orchestration_v2_projection_threads t using (thread_id) where p.driver = 'codex'").fetchall()
+        finally:
+            con.close()
+        return {(json.loads(p).get("nativeThreadRef") or {}).get("nativeId"): titulo for p, titulo in linhas}
+    except (sqlite3.Error, ValueError, AttributeError) as e:
+        print(f"Sem os títulos do T3 Code: {type(e).__name__}", file=sys.stderr)
+        return {}
+
 def projeto_de(cwd):
     if not cwd:
         return "sem projeto"
-    if "scratch-workspaces" in cwd:
+    if "scratch-workspaces" in cwd or "/.t3/scratch/" in cwd:
         return "conversas sem pasta"
     casa = os.path.expanduser("~")
     resto = cwd[len(casa):].strip("/") if cwd.startswith(casa) else cwd.strip("/")
     partes = resto.split("/")
+    if partes[:2] == [".t3", "worktrees"] and len(partes) > 2:  # .t3/worktrees/<repositório>/<branch>
+        return partes[2]
     if partes[0] == RAIZ and len(partes) > 1:
         return partes[1]
     return partes[-1] or "pasta pessoal"
@@ -62,14 +88,14 @@ def metadados():
                 elif d.get("type") == "ai-title":
                     titulo = titulo or d.get("aiTitle")
         meta[os.path.basename(arq)[:-6]] = (projeto_de(cwd), titulo)
-    for arq in glob.glob(os.path.expanduser("~/.codex/sessions/*/*/*/*.jsonl")):
+    titulos = titulos_t3()
+    for chave, arq in registros_codex():
         with open(arq, errors="ignore") as f:
             try:
                 cwd = json.loads(f.readline()).get("payload", {}).get("cwd")
             except ValueError:
                 cwd = None
-        chave = os.path.relpath(arq, os.path.expanduser("~/.codex/sessions"))[:-6]
-        meta[chave] = (projeto_de(cwd), None)
+        meta[chave] = (projeto_de(cwd), titulos.get(chave[-36:]))  # o nome do arquivo termina no id
     return meta
 
 def do_app():
@@ -163,11 +189,11 @@ def claude(app, primeiro_dia):
 
 def blocos_codex(corte):
     """Uso do Codex em trechos de 15 minutos, pelos registros de sessão (o ccusage só dá o dia)."""
-    raiz, trechos = os.path.expanduser("~/.codex/sessions"), {}
-    for arq in glob.glob(raiz + "/**/*.jsonl", recursive=True):
+    trechos = {}
+    for sid, arq in registros_codex():
         if os.path.getmtime(arq) < corte:
             continue
-        sid, modelo, anterior = os.path.relpath(arq, raiz)[:-6], None, None
+        modelo, anterior = None, None
         with open(arq, errors="ignore") as f:
             for linha in f:
                 if '"token_count"' not in linha and '"turn_context"' not in linha:
@@ -205,12 +231,12 @@ def ccusage(dia):
 def atividade():
     """Trechos em que o Claude Code ou o Codex deste PC estavam gerando (últimos 15 dias)."""
     corte = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=DIAS_BLOCOS)).timestamp()
-    fontes = [(conta, base + "/projects/**/*.jsonl", '"usage"') for base, conta in CLAUDES.items()]
-    fontes.append((CONTAS["codex"], os.path.expanduser("~/.codex/sessions/**/*.jsonl"), '"timestamp"'))
+    fontes = [(conta, glob.glob(base + "/projects/**/*.jsonl", recursive=True), '"usage"') for base, conta in CLAUDES.items()]
+    fontes.append((CONTAS["codex"], [arq for _, arq in registros_codex()], '"timestamp"'))
     trechos = []
-    for conta, padrao, marca in fontes:
+    for conta, arquivos, marca in fontes:
         instantes = []
-        for arq in glob.glob(padrao, recursive=True):
+        for arq in arquivos:
             if os.path.getmtime(arq) < corte:
                 continue
             with open(arq, errors="ignore") as f:
@@ -298,10 +324,9 @@ def limites():
 def contextos(meta, app):
     corte = (datetime.datetime.now() - datetime.timedelta(days=DIAS)).timestamp()
     principais = {os.path.basename(a)[:-6]: a for a in registros("*", "*.jsonl")}
-    codex = os.path.expanduser("~/.codex/sessions")
     saida = []
     fontes = [(sid, arq, contexto.claude, "claude") for sid, arq in principais.items()]
-    fontes += [(os.path.relpath(a, codex)[:-6], a, contexto.codex, "codex") for a in glob.glob(codex + "/**/*.jsonl", recursive=True)]
+    fontes += [(sid, arq, contexto.codex, "codex") for sid, arq in registros_codex()]
     for sid, arq, ler, ferramenta in fontes:
         if os.path.getmtime(arq) < corte:
             continue
