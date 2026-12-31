@@ -36,6 +36,7 @@ def falso(nome, codigo):
 falso("claude", f"""
 import json, os, sys, time
 if "ANTHROPIC_BASE_URL" in os.environ: sys.exit(3)
+if os.path.exists(os.path.join(os.path.expanduser("~"), "claude-falha")): sys.exit(1)
 if sys.argv[1:2] == ["-p"]:
     cache = {{"fetchedAtMs": time.time() * 1000, "utilization": {{"five_hour": {{"utilization": 12.4, "resets_at": "2999-01-01T00:00:00Z"}},
              "seven_day": {{"utilization": 90, "resets_at": "2999-01-02T00:00:00+00:00"}}}}}}
@@ -71,7 +72,7 @@ class Zai(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps({"success": True, "data": {"level": "lite", "limits": [
             {"type": "TOKENS_LIMIT", "unit": 3, "number": 5, "percentage": 33, "nextResetTime": FUTURO * 1000},
-            {"type": "TOKENS_LIMIT", "unit": 6, "number": 1, "percentage": 5},
+            {"type": "CREDIT_LIMIT", "unit": 6, "number": 1, "percentage": 5},
             {"type": "TIME_LIMIT", "unit": 5, "number": 1, "percentage": 99}]}}).encode())
 
     def log_message(self, *args):
@@ -113,6 +114,44 @@ try:
         script = os.path.join(CASA, f"glm{i}.txt")
         grava(script, texto.format(c=CHAVE, b=BASE))
         assert limites.do_script(script) == {"ANTHROPIC_AUTH_TOKEN": CHAVE, "ANTHROPIC_BASE_URL": BASE}, i
+
+    # Script em UTF-16, como o Out-File do PowerShell 5.1 grava.
+    with open(os.path.join(CASA, "glm16.ps1"), "w", encoding="utf-16") as f:
+        f.write(f'$env:ANTHROPIC_AUTH_TOKEN="{CHAVE}"\r\n$env:ANTHROPIC_BASE_URL="{BASE}"\r\n')
+    assert limites.do_script(os.path.join(CASA, "glm16.ps1"))["ANTHROPIC_AUTH_TOKEN"] == CHAVE
+
+    # /usage falhou: o número antigo aparece, mas o plano não é recomendado.
+    grava(os.path.join(CASA, "claude-falha"), "1")
+    d3 = limites.coleta(d, cfg={})
+    os.remove(os.path.join(CASA, "claude-falha"))
+    assert "código 1" in d3["falhas"]["Claude"] and "aviso" not in json.dumps(d3["contas"]), d3["falhas"]
+
+    # Plano com falha ou com janela vencida sai da recomendação.
+    import mcp_local
+    pasta_falha = os.path.join(CASA, "falha")
+    velho = json.loads(json.dumps(d))
+    for c in velho["contas"]:
+        if c["conta"] == "GLM":
+            c["uso"]["windows"][0]["resetsAt"] = "2000-01-01T00:00:00+00:00"
+    assert limites.renovou(velho) and not limites.renovou(d)
+    grava(os.path.join(pasta_falha, "pc.json"), json.dumps(velho))
+    lido = mcp_local.mcp.Dados(pasta_falha)
+    o = mcp_local.mcp.orcamento(lido, {})
+    mcp_local.desconfia(o, lido, {"ChatGPT": "caiu"})
+    contas = {c["plano"]: c for c in o["contas"]}
+    assert contas["GLM"]["situacao"] == contas["ChatGPT"]["situacao"] == "evitar", contas
+    assert o["recomendacao"] is None, o["recomendacao"]
+
+    # Um filho que continua vivo segurando a saída não trava a leitura do codex.
+    preso = falso("codex-preso", "import subprocess, sys\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)'])\n")
+    limites.PRAZO, inicio = 2, time.time()
+    try:
+        limites.codex("ChatGPT", preso)
+        raise AssertionError("deveria falhar")
+    except LookupError:
+        pass
+    assert time.time() - inicio < 7, time.time() - inicio
+    limites.PRAZO = 60
 
     # Endereço fora da lista nunca recebe a chave.
     limites.HOSTS_GLM = ("api.z.ai",)

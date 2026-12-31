@@ -2,7 +2,7 @@
 
 Só biblioteca padrão; Windows e Linux. Nada é gravado além do percentual, da hora de renovação e da linha de comando.
 """
-import datetime, glob, json, os, re, shutil, subprocess, sys, threading, urllib.error, urllib.request
+import datetime, glob, json, os, queue, re, shutil, subprocess, sys, tempfile, threading, urllib.error, urllib.request
 from urllib.parse import urlsplit
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -22,10 +22,17 @@ def sem_casa(caminho):
     return "~" + caminho[len(inicio):] if caminho and caminho.startswith(inicio) else caminho
 
 
+def texto_de(caminho):
+    """Lê também o UTF-16 que o Windows PowerShell 5.1 grava por padrão."""
+    with open(caminho, "rb") as f:
+        dados = f.read()
+    codificacao = "utf-16" if dados.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    return dados.decode(codificacao, errors="replace")
+
+
 def config():
     try:
-        with open(os.path.join(AQUI, "config.json"), encoding="utf-8-sig") as f:
-            return json.load(f)
+        return json.loads(texto_de(os.path.join(AQUI, "config.json")))
     except FileNotFoundError:
         return {}
 
@@ -65,6 +72,19 @@ def encerra(p):
         p.kill()
 
 
+def roda(comando, prazo=PRAZO, **opcoes):
+    """(código, saída) sem pipe: um neto que sobreviva ao prazo não segura a leitura."""
+    with tempfile.TemporaryFile() as saida:
+        p = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=saida, stderr=subprocess.DEVNULL, **opcoes)
+        try:
+            codigo = p.wait(prazo)
+        except subprocess.TimeoutExpired:
+            encerra(p)
+            raise
+        saida.seek(0)
+        return codigo, saida.read().decode("utf-8", errors="replace")
+
+
 def ambiente_limpo():
     """Sem as variáveis que apontariam o Claude Code para outro fornecedor (GLM, por exemplo)."""
     return {k: v for k, v in os.environ.items() if not k.upper().startswith("ANTHROPIC_") and k.upper() != "CLAUDE_CONFIG_DIR"}
@@ -81,10 +101,9 @@ def claude(pasta, conta, binario):
     arquivo = casa("~/.claude.json") if pasta == padrao else os.path.join(pasta, ".claude.json")
     falha = None
     try:
-        r = subprocess.run([binario, "-p", "/usage", "--no-session-persistence"], env=env, cwd=AQUI,
-                           stdin=subprocess.DEVNULL, capture_output=True, timeout=PRAZO)
-        if r.returncode:
-            falha = f"claude /usage terminou com o código {r.returncode}"
+        codigo, _ = roda([binario, "-p", "/usage", "--no-session-persistence"], env=env, cwd=AQUI)
+        if codigo:
+            falha = f"claude /usage terminou com o código {codigo}"
     except (OSError, subprocess.SubprocessError) as e:
         falha = f"claude /usage falhou ({type(e).__name__})"
     try:
@@ -97,7 +116,10 @@ def claude(pasta, conta, binario):
         raise LookupError(falha or "o Claude Code não guardou o percentual; abra o claude e rode /usage uma vez") from None
     if not janelas:
         raise LookupError("o Claude Code não informou nenhuma janela de limite")
-    return leitura(conta, lido, janelas)
+    resultado = leitura(conta, lido, janelas)
+    if falha:  # o número é o da última vez que deu certo
+        resultado["aviso"] = falha
+    return resultado
 
 
 def codex(conta, binario):
@@ -106,25 +128,37 @@ def codex(conta, binario):
         raise LookupError("o comando codex não foi encontrado")
     pedidos = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "uso-ia", "version": "1"}}},
                {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"}]
+    p = subprocess.Popen([binario, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, cwd=AQUI)
+    respostas = queue.Queue()
+
+    def escuta():
+        for linha in p.stdout:
+            try:
+                d = json.loads(linha)
+            except ValueError:
+                continue
+            if isinstance(d, dict) and d.get("id") == 2:
+                respostas.put(d)
+                return
+        respostas.put({})
+
+    # Lê em outra linha: o prazo vale mesmo que um processo filho continue segurando a saída.
+    threading.Thread(target=escuta, daemon=True).start()
     resposta = {}
-    with subprocess.Popen([binario, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, cwd=AQUI) as p:
-        prazo = threading.Timer(PRAZO, encerra, [p])
-        prazo.start()
+    try:
+        p.stdin.write("".join(json.dumps(m) + "\n" for m in pedidos).encode())
+        p.stdin.flush()
+        resposta = respostas.get(timeout=PRAZO)
+    except (queue.Empty, OSError):
+        pass
+    finally:
+        encerra(p)
         try:
-            p.stdin.write("".join(json.dumps(m) + "\n" for m in pedidos).encode())
-            p.stdin.flush()
-            for linha in p.stdout:
-                try:
-                    d = json.loads(linha)
-                except ValueError:
-                    continue
-                if isinstance(d, dict) and d.get("id") == 2:
-                    resposta = d
-                    break
-        finally:
-            prazo.cancel()
-            encerra(p)
+            p.stdin.close()
+            p.wait(5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     try:
         limites = resposta["result"]["rateLimits"]
         tipos = {300: "five_hour", 10080: "seven_day"}
@@ -140,8 +174,7 @@ def codex(conta, binario):
 
 def do_script(caminho):
     """Valores ANTHROPIC_* escritos num script (PowerShell, cmd ou sh)."""
-    with open(caminho, encoding="utf-8-sig", errors="replace") as f:
-        texto = f.read()
+    texto = texto_de(caminho)
     achados = {}
     for nome in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"):
         m = re.search(nome + r"""["']?\s*=\s*["']?([^\s"'&;%$]+)""", texto)
@@ -195,7 +228,8 @@ def janelas_glm(resposta):
     dados = resposta.get("data") if isinstance(resposta.get("data"), dict) else resposta
     janelas = []
     for item in dados.get("limits") or []:
-        if not isinstance(item, dict) or item.get("type") != "TOKENS_LIMIT":
+        # Planos por token mandam TOKENS_LIMIT; os novos, por créditos, CREDIT_LIMIT.
+        if not isinstance(item, dict) or item.get("type") not in ("TOKENS_LIMIT", "CREDIT_LIMIT"):
             continue
         kind = {(3, 5): "five_hour", (6, 1): "seven_day"}.get((item.get("unit"), item.get("number")))
         usado = item.get("percentage")
@@ -258,6 +292,8 @@ def coleta(anterior=None, cfg=None):
     def le(conta, funcao):
         try:
             lidas[conta] = funcao()
+            if aviso := lidas[conta].pop("aviso", None):
+                falhas[conta] = aviso
         except LookupError as e:
             falhas[conta] = str(e)
         except Exception as e:  # uma fonte com problema não pode derrubar as outras
@@ -276,6 +312,15 @@ def coleta(anterior=None, cfg=None):
             "falhas": falhas, "geradoEm": agora().isoformat()}
 
 
+def renovou(guardado):
+    """Alguma janela guardada já passou da hora de renovar: o número dela não vale mais."""
+    try:
+        return any(datetime.datetime.fromisoformat(w["resetsAt"].replace("Z", "+00:00")) <= agora()
+                   for c in guardado["contas"] for w in c["uso"]["windows"] if w.get("resetsAt"))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return True
+
+
 def dados(validade=300):
     """O que está guardado, ou uma coleta nova se tiver mais de `validade` segundos."""
     arquivo = os.path.join(PASTA_DADOS, "pc.json")
@@ -285,7 +330,7 @@ def dados(validade=300):
         idade = (agora() - datetime.datetime.fromisoformat(guardado["geradoEm"])).total_seconds()
     except (OSError, ValueError, KeyError, TypeError):
         guardado, idade = None, None
-    if idade is not None and 0 <= idade < validade:
+    if idade is not None and 0 <= idade < validade and not renovou(guardado):
         return guardado
     novo = coleta(guardado)
     os.makedirs(PASTA_DADOS, exist_ok=True)
@@ -300,8 +345,8 @@ def versao(binario):
     if not binario:
         return "não encontrado"
     try:
-        r = subprocess.run([binario, "--version"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL, env=ambiente_limpo())
-        return f"{sem_casa(binario)} ({r.stdout.decode(errors='replace').strip()[:60] or 'sem versão'})"
+        _, saida = roda([binario, "--version"], 30, env=ambiente_limpo())
+        return f"{sem_casa(binario)} ({saida.strip()[:60] or 'sem versão'})"
     except (OSError, subprocess.SubprocessError) as e:
         return f"{sem_casa(binario)} (não abriu: {type(e).__name__})"
 

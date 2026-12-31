@@ -30,11 +30,26 @@ def planos(d, a):
     for plano, x in mcp.estado_dos_planos(d).items():
         if filtro not in plano.casefold():
             continue
-        janelas = [{"janela": "5 horas" if kind == "five_hour" else "semana", "usado_percent": j["usado"],
-                    "livre_percent": max(0, 100 - j["usado"]), "renova": mcp.local(j["fim"]) if j["aberta"] else None,
+        janelas = [{"janela": "5 horas" if kind == "five_hour" else "semana", "usado_percent": None if j["venceu"] else j["usado"],
+                    "livre_percent": None if j["venceu"] else max(0, 100 - j["usado"]), "renova": mcp.local(j["fim"]) if j["aberta"] else None,
                     "ja_renovou_sem_nova_leitura": j["venceu"]} for kind, j in x["janelas"].items()]
         saida.append({"plano": plano, "lido_em": x["lido"], "janelas": janelas})
     return {"planos": saida, "dados_gerados_em": d.gerado["pc"]}
+
+
+def desconfia(resultado, d, falhas):
+    """Sem número atual não se recomenda: leitura que falhou ou janela que renovou sem leitura nova."""
+    estado = mcp.estado_dos_planos(d)
+    for c in resultado["contas"]:
+        motivo = falhas.get(c["plano"])
+        if not motivo and any(j["venceu"] for j in estado[c["plano"]]["janelas"].values()):
+            motivo = "uma janela já passou da hora de renovar e não há leitura depois disso"
+        if motivo and c["situacao"] == "pode":
+            c["situacao"], c["motivo"] = "evitar", f"Sem leitura atual: {motivo}."
+            c["pode_gastar_mais_percent"] = 0
+    melhor = max((c for c in resultado["contas"] if c["situacao"] == "pode" and c["executores"]),
+                 key=lambda c: c["pode_gastar_mais_percent"], default=None)
+    resultado["recomendacao"] = melhor and {k: melhor[k] for k in ("plano", "executores", "pode_gastar_mais_percent")}
 
 
 def chama(nome, argumentos):
@@ -46,7 +61,10 @@ def chama(nome, argumentos):
         if set(argumentos) - set(aceitos):
             raise ValueError(f"Argumento desconhecido. Aceitos: {', '.join(aceitos)}.")
         falhas = limites.dados()["falhas"]
-        resultado = funcao(mcp.Dados(limites.PASTA_DADOS), argumentos)
+        d = mcp.Dados(limites.PASTA_DADOS)
+        resultado = funcao(d, argumentos)
+        if nome == "uso_orcamento":
+            desconfia(resultado, d, falhas)
         if falhas:
             resultado["sem_leitura"] = falhas
         texto, erro = json.dumps(resultado, ensure_ascii=False, separators=(",", ":")), False
