@@ -11,7 +11,6 @@ DIAS_BLOCOS = 15  # cobre a janela semanal atual e a anterior
 BLOCO = 15 * 60  # o uso dentro das janelas vai em trechos de 15 minutos
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CCUSAGE = os.path.expanduser("~/.local/share/uso-ia/node_modules/.bin/ccusage")
-FUSO = "America/Fortaleza"
 def instante_de(texto):
     if not isinstance(texto, str):  # quem chama pula o registro ruim com TypeError, como antes
         raise TypeError("horário que não é texto")
@@ -161,7 +160,7 @@ def claude(app, primeiro_dia):
         return n
 
     mensagens = {}  # id -> [ordem, conta, sessão, dia, instante, modelo, entrada, saída, gravado, lido]
-    fuso = datetime.timezone(datetime.timedelta(hours=-3))
+    fuso = None  # o dia é o do fuso deste computador
     for arq in arquivos:
         sid = sessao_de(arq)
         ordem = (geracoes(sid), nascimento.get(sid) or nasceu[sid])
@@ -239,7 +238,7 @@ def ccusage(dia):
     # O serviço do systemd não herda o PATH do terminal: com Node por fnm ou nvm, informe a pasta em "node".
     node = os.path.expanduser(CONFIG.get("node") or "")
     env = dict(os.environ, DO_NOT_TRACK="1", PATH=os.pathsep.join(filter(None, [node, os.environ.get("PATH", "")])))
-    out = subprocess.run([CCUSAGE, "session", "--json", "--offline", "--since", dia, "--until", dia, "--timezone", FUSO],
+    out = subprocess.run([CCUSAGE, "session", "--json", "--offline", "--since", dia, "--until", dia],
                          capture_output=True, text=True, check=True, env=env, cwd=AQUI).stdout
     return json.loads(out).get("session", [])
 

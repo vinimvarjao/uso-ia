@@ -6,7 +6,7 @@
 
 For people on entry plans (Claude Pro, ChatGPT Plus, GLM Lite) or with several agents drawing from the same limit. Free software (GPL-3.0), no uso-ia account: it runs on your computer or your server.
 
-> The dashboard and login are in English and Portuguese (following your browser, with a switch), in your device's time zone. **MCP answers and terminal messages are still Portuguese only**, with times in UTC-3, and daily totals are grouped by UTC-3 days.
+> English and Portuguese: the dashboard follows your browser (with a switch), MCP answers and terminal messages follow your system language (`USOIA_IDIOMA=en` or `pt` to choose; a server defaults to Portuguese). Field names in MCP answers are in Portuguese. The local MCP and collector use your computer's time zone; the server MCP uses UTC-3; the dashboard keeps PC daily totals on the date they were collected and shows everything else in your browser's time zone.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark-en.png">
@@ -64,7 +64,7 @@ In the server version, agentes.chat usage is added: by agent, task, plan and mod
 
 - **Tested:** Linux (computer and server) in the author's own setup; the computer version also runs automated tests on Windows and Linux in GitHub Actions, with fake programs and records.
 - **Not tested:** Windows with real accounts; Gemini (`agy`) with a real account; GLM is covered by automated tests but not confirmed here as working for your account type; phone access through Tailscale.
-- **Does not exist yet:** English MCP answers and terminal messages, one-command server install, server version without agentes.chat, macOS support (never tried), a published Android app.
+- **Does not exist yet:** one-command server install, server version without agentes.chat, macOS support (never tried), a published Android app.
 
 Several sources are undocumented formats and endpoints and may stop working after an update of those tools.
 

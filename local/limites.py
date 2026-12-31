@@ -6,6 +6,8 @@ import datetime, glob, json, os, queue, re, shutil, subprocess, sys, tempfile, t
 from urllib.parse import urlsplit
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(AQUI), "app"))  # o -I tira as pastas do caminho
+from idioma import T
 PASTA_DADOS = os.path.join(os.path.expanduser("~"), ".uso-ia-local")
 HOSTS_GLM = ("api.z.ai", "open.bigmodel.cn")  # a chave do GLM só é enviada a estes
 ESQUEMAS_GLM = ("https",)
@@ -35,14 +37,14 @@ def programa_agy(configurado=None):
 def agy(conta, binario):
     """`agy usage --json`, o comando de consumo da Antigravity CLI."""
     if not binario:
-        raise LookupError("o comando agy não foi encontrado")
+        raise LookupError(T('o comando agy não foi encontrado'))
     try:
         codigo, texto = roda([binario, "--version"], 30, cwd=AQUI)
         versao = re.fullmatch(r"\s*(\d+)\.(\d+)\.(\d+)\s*", texto)
         # Em versão antiga o pedido de consumo vira um prompt e gasta cota. Como o OpenBot, só aceita
         # a saída que é a versão pura; na dúvida (erro, texto a mais, sufixo), não roda.
         if codigo or not versao or tuple(map(int, versao.groups())) < (1, 5, 22):
-            raise LookupError("atualize o agy para 1.5.22 ou mais novo (versão antiga não é consultada)")
+            raise LookupError(T('atualize o agy para 1.5.22 ou mais novo (versão antiga não é consultada)'))
         _, texto = roda([binario, "usage", "--json"], cwd=AQUI)
         resposta, _ = json.JSONDecoder().raw_decode(texto[max(0, texto.find("{")):])
         grupos = resposta["command"]["data"]["groups"]
@@ -59,11 +61,11 @@ def agy(conta, binario):
             if kind not in piores or usado > piores[kind]["usedPercent"]:
                 piores[kind] = {"kind": kind, "usedPercent": usado, "resetsAt": balde.get("reset_time") if usado else None}
     except (OSError, subprocess.SubprocessError) as e:
-        raise LookupError(f"o agy não respondeu ({type(e).__name__})") from None
+        raise LookupError(T('o agy não respondeu ({0})').format(type(e).__name__)) from None
     except (ValueError, KeyError, TypeError, AttributeError):
-        raise LookupError("o agy não informou o limite; confira se está logado (rode agy e /usage)") from None
+        raise LookupError(T('o agy não informou o limite; confira se está logado (rode agy e /usage)')) from None
     if not piores:
-        raise LookupError("o agy não informou as janelas de 5 horas nem da semana")
+        raise LookupError(T('o agy não informou as janelas de 5 horas nem da semana'))
     return leitura(conta, agora(), list(piores.values()))
 
 
@@ -138,7 +140,7 @@ def ambiente_limpo():
 def claude(pasta, conta, binario):
     """`/usage` não chama o modelo: busca o percentual, que o Claude Code guarda no .claude.json."""
     if not binario:
-        raise LookupError("o comando claude não foi encontrado")
+        raise LookupError(T('o comando claude não foi encontrado'))
     padrao = casa("~/.claude")
     env = ambiente_limpo()
     if pasta != padrao:  # na pasta padrão o .claude.json fica fora dela, e definir a variável mudaria isso
@@ -148,7 +150,7 @@ def claude(pasta, conta, binario):
     try:
         codigo, _ = roda([binario, "-p", "/usage", "--no-session-persistence"], env=env, cwd=AQUI)
         if codigo:
-            falha = f"claude /usage terminou com o código {codigo}"
+            falha = T('claude /usage terminou com o código {0}').format(codigo)
     except (OSError, subprocess.SubprocessError) as e:
         falha = f"claude /usage falhou ({type(e).__name__})"
     try:
@@ -158,12 +160,12 @@ def claude(pasta, conta, binario):
         janelas = [{"kind": k, "usedPercent": round(w["utilization"]), "resetsAt": w.get("resets_at")}
                    for k in ("five_hour", "seven_day") if (w := guardado["utilization"].get(k))]
     except (OSError, ValueError, KeyError, TypeError):
-        raise LookupError(falha or "o Claude Code não guardou o percentual; abra o claude e rode /usage uma vez") from None
+        raise LookupError(falha or T('o Claude Code não guardou o percentual; abra o claude e rode /usage uma vez')) from None
     if not janelas:
-        raise LookupError("o Claude Code não informou nenhuma janela de limite")
+        raise LookupError(T('o Claude Code não informou nenhuma janela de limite'))
     resultado = leitura(conta, lido, janelas)
     if not falha and (agora() - lido).total_seconds() > VALIDADE:
-        falha = "o claude /usage não atualizou o percentual"
+        falha = T('o claude /usage não atualizou o percentual')
     if falha:  # o número é o da última vez que deu certo
         resultado["aviso"] = falha
     return resultado
@@ -172,7 +174,7 @@ def claude(pasta, conta, binario):
 def codex(conta, binario):
     """Pergunta ao app-server do próprio Codex, sem chamar o modelo."""
     if not binario:
-        raise LookupError("o comando codex não foi encontrado")
+        raise LookupError(T('o comando codex não foi encontrado'))
     pedidos = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "uso-ia", "version": "1"}}},
                {"method": "initialized"}, {"id": 2, "method": "account/rateLimits/read"}]
     p = subprocess.Popen([binario, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -213,9 +215,9 @@ def codex(conta, binario):
                     "resetsAt": iso(w["resetsAt"]) if w.get("resetsAt") else None}
                    for w in (limites.get("primary"), limites.get("secondary")) if w and w.get("windowDurationMins") in tipos]
     except (KeyError, TypeError):
-        raise LookupError("o codex não informou o limite; confira se está logado com a conta do ChatGPT") from None
+        raise LookupError(T('o codex não informou o limite; confira se está logado com a conta do ChatGPT')) from None
     if not janelas:
-        raise LookupError("o codex não informou nenhuma janela de limite")
+        raise LookupError(T('o codex não informou nenhuma janela de limite'))
     return leitura(conta, agora(), janelas)
 
 
@@ -259,10 +261,10 @@ def chave_glm(cfg):
         if chave and base and urlsplit(str(base)).hostname in HOSTS_GLM:
             return str(chave), str(base), sem_casa(fonte)
     if os.environ.get("ZAI_API_KEY"):
-        return os.environ["ZAI_API_KEY"], "https://api.z.ai/api/anthropic", "variável ZAI_API_KEY"
+        return os.environ["ZAI_API_KEY"], "https://api.z.ai/api/anthropic", T('variável ZAI_API_KEY')
     base = os.environ.get("ANTHROPIC_BASE_URL", "")
     if os.environ.get("ANTHROPIC_AUTH_TOKEN") and urlsplit(base).hostname in HOSTS_GLM:
-        return os.environ["ANTHROPIC_AUTH_TOKEN"], base, "variáveis ANTHROPIC_*"
+        return os.environ["ANTHROPIC_AUTH_TOKEN"], base, T('variáveis ANTHROPIC_*')
     return None
 
 
@@ -292,11 +294,11 @@ def glm(conta, cfg):
     """Consulta o mesmo endereço do plugin oficial glm-plan-usage, da Z.ai. Não é uma API documentada."""
     achada = chave_glm(cfg)
     if not achada:
-        raise LookupError("chave do GLM não encontrada; em config.json, informe glm.perfil ou glm.script")
+        raise LookupError(T('chave do GLM não encontrada; em config.json, informe glm.perfil ou glm.script'))
     chave, base, _ = achada
     partes = urlsplit(base)
     if partes.scheme not in ESQUEMAS_GLM or partes.hostname not in HOSTS_GLM:
-        raise LookupError("endereço do GLM fora da lista permitida (tem de ser https na Z.ai ou na Zhipu)")
+        raise LookupError(T('endereço do GLM fora da lista permitida (tem de ser https na Z.ai ou na Zhipu)'))
     pedido = urllib.request.Request(f"{partes.scheme}://{partes.netloc}/api/monitor/usage/quota/limit",
                                     headers={"Authorization": chave, "Accept-Language": "en-US,en",
                                              "Content-Type": "application/json"})
@@ -304,11 +306,11 @@ def glm(conta, cfg):
         with urllib.request.build_opener(SemRedirecionar).open(pedido, timeout=20) as r:
             janelas = janelas_glm(json.load(r))
     except urllib.error.HTTPError as e:
-        raise LookupError(f"a Z.ai respondeu HTTP {e.code}") from None
+        raise LookupError(T("a Z.ai respondeu HTTP {0}").format(e.code)) from None
     except (OSError, ValueError, AttributeError, TypeError) as e:
-        raise LookupError(f"não deu para ler a resposta da Z.ai ({type(e).__name__})") from None
+        raise LookupError(T('não deu para ler a resposta da Z.ai ({0})').format(type(e).__name__)) from None
     if not janelas:
-        raise LookupError("a Z.ai não informou as janelas de 5 horas nem da semana (o formato pode ter mudado)")
+        raise LookupError(T('a Z.ai não informou as janelas de 5 horas nem da semana (o formato pode ter mudado)'))
     return leitura(conta, agora(), janelas)
 
 
@@ -321,7 +323,7 @@ def fontes(cfg):
         pasta = casa(pasta)
         if not (binario_claude or os.path.isdir(pasta)):
             continue
-        como = "claude" if pasta == casa("~/.claude") else f"claude com CLAUDE_CONFIG_DIR={sem_casa(pasta)}"
+        como = "claude" if pasta == casa("~/.claude") else T('claude com CLAUDE_CONFIG_DIR={0}').format(sem_casa(pasta))
         saida.append((conta, "Claude Code", como, lambda p=pasta, c=conta: claude(p, c, binario_claude)))
     binario_codex = programa("codex", cfg.get("codex"))
     if binario_codex or os.path.isdir(casa("~/.codex")):
@@ -330,7 +332,7 @@ def fontes(cfg):
     if binario_agy:
         saida.append(("Gemini", "Antigravity CLI", "agy", lambda: agy("Gemini", binario_agy)))
     if cfg.get("glm") or chave_glm(cfg):
-        saida.append(("GLM", "Claude Code com GLM", (cfg.get("glm") or {}).get("comando", "claude glm"), lambda: glm("GLM", cfg)))
+        saida.append(("GLM", T('Claude Code com GLM'), (cfg.get("glm") or {}).get("comando", "claude glm"), lambda: glm("GLM", cfg)))
     return saida
 
 
@@ -410,33 +412,33 @@ def dados(validade=VALIDADE):
 
 def versao(binario):
     if not binario:
-        return "não encontrado"
+        return T('não encontrado')
     try:
         _, saida = roda([binario, "--version"], 30, env=ambiente_limpo())
-        return f"{sem_casa(binario)} ({saida.strip()[:60] or 'sem versão'})"
+        return f"{sem_casa(binario)} ({saida.strip()[:60] or T('sem versão')})"
     except (OSError, subprocess.SubprocessError) as e:
-        return f"{sem_casa(binario)} (não abriu: {type(e).__name__})"
+        return T('{0} (não abriu: {1})').format(sem_casa(binario), type(e).__name__)
 
 
 def diagnostico():
     """O que foi achado neste computador. Não mostra chave, senha, token nem texto de conversa."""
     cfg = config()
-    print(f"Python {sys.version.split()[0]} em {sys.platform}")
+    print(T("Python {0} em {1}").format(sys.version.split()[0], sys.platform))
     print("claude:", versao(programa("claude", cfg.get("claude"))))
     print("codex: ", versao(programa("codex", cfg.get("codex"))))
     print("agy:   ", versao(programa_agy(cfg.get("agy"))))
     achada = chave_glm(cfg)
-    print("GLM:   ", f"chave encontrada em {achada[2]} ({urlsplit(achada[1]).hostname})" if achada else
-          "chave não encontrada (em config.json, informe glm.perfil ou glm.script)")
+    print("GLM:   ", T('chave encontrada em {0} ({1})').format(achada[2], urlsplit(achada[1]).hostname) if achada else
+          T('chave não encontrada (em config.json, informe glm.perfil ou glm.script)'))
     d = coleta(cfg=cfg)
     for c in d["contas"]:
-        print(f"\n{c['conta']} (lido em {c['uso']['at']})")
+        print(T('\n{0} (lido em {1})').format(c['conta'], c['uso']['at']))
         for w in c["uso"]["windows"]:
-            nome = "5 horas" if w["kind"] == "five_hour" else "semana"
+            nome = T("5 horas") if w["kind"] == "five_hour" else T("semana")
             volta = datetime.datetime.fromisoformat(w["resetsAt"].replace("Z", "+00:00")).astimezone() if w["resetsAt"] else None
-            print(f"  {nome}: {w['usedPercent']}% usado, renova {volta.strftime('%d/%m %H:%M') if volta else 'sem data'}")
+            print(T("  {0}: {1}% usado, renova {2}").format(nome, w['usedPercent'], volta.strftime(T('%d/%m %H:%M')) if volta else T('sem data')))
     for conta, motivo in d["falhas"].items():
-        print(f"\n{conta}: SEM LEITURA. {motivo}")
+        print(T("\n{0}: SEM LEITURA. {1}").format(conta, motivo))
     if not d["executores"]:
-        print("\nNenhum plano encontrado neste computador.")
+        print(T("\nNenhum plano encontrado neste computador."))
     return 0 if d["contas"] and not d["falhas"] else 1

@@ -1,5 +1,6 @@
 """Testa o MCP local com pasta pessoal, claude, codex e Z.ai de mentira. Não toca nas contas reais."""
 import http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
+os.environ["USOIA_IDIOMA"] = "pt"  # os testes conferem os textos em português
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CASA = tempfile.mkdtemp(prefix="uso ia é ")  # espaço e acento, como um nome de usuário do Windows pode ter

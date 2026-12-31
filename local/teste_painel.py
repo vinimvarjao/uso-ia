@@ -1,5 +1,6 @@
 """Testa o painel local com uma pasta pessoal de mentira: coleta, senha, login e dados. Não toca nas contas reais."""
 import datetime, http.client, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.parse
+os.environ["USOIA_IDIOMA"] = "pt"  # os testes conferem os textos em português
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CASA = tempfile.mkdtemp(prefix="uso ia é ")

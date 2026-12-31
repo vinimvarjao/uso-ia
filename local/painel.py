@@ -6,6 +6,7 @@
 """
 import datetime, getpass, hashlib, json, os, re, runpy, secrets, socket, subprocess, sys, threading, time, webbrowser
 import limites
+from idioma import T
 
 RAIZ = os.path.dirname(limites.AQUI)
 PASTA = limites.PASTA_DADOS
@@ -13,7 +14,7 @@ DADOS = os.path.join(PASTA, "painel")
 SENHAS = os.path.join(PASTA, "htpasswd")
 PORTA = 8790
 INTERVALO = 300
-FUSO = datetime.timezone(datetime.timedelta(hours=-3))  # o mesmo da página e do mcp.py
+FUSO = None  # o fuso deste computador, como na página
 VOLTAS = 600_000
 
 
@@ -38,16 +39,16 @@ def le(arquivo, padrao):
 
 def define_senha(usuario=None, senha=None):
     if usuario is None:
-        print("Crie o usuário e a senha do painel (ficam só neste computador).")
-        usuario = input("Usuário: ").strip()
-        senha = getpass.getpass("Senha (12 ou mais caracteres): ")
-        if senha != getpass.getpass("Repita a senha: "):
-            sys.exit("As senhas não são iguais. Nada mudou.")
+        print(T('Crie o usuário e a senha do painel (ficam só neste computador).'))
+        usuario = input(T('Usuário: ')).strip()
+        senha = getpass.getpass(T('Senha (12 ou mais caracteres): '))
+        if senha != getpass.getpass(T('Repita a senha: ')):
+            sys.exit(T('As senhas não são iguais. Nada mudou.'))
     # O usuário vai no cookie da sessão, que não aceita espaço nem acento.
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", usuario):
-        sys.exit("Usuário: só letras sem acento, números, ponto, traço e sublinhado. Nada mudou.")
+        sys.exit(T('Usuário: só letras sem acento, números, ponto, traço e sublinhado. Nada mudou.'))
     if len(senha) < 12:
-        sys.exit("Senha com menos de 12 caracteres. Nada mudou.")
+        sys.exit(T('Senha com menos de 12 caracteres. Nada mudou.'))
     sal = secrets.token_bytes(16)
     feito = hashlib.pbkdf2_hmac("sha256", senha.encode(), sal, VOLTAS).hex()
     os.makedirs(PASTA, exist_ok=True)
@@ -116,12 +117,13 @@ def coleta():
 def atualiza():
     try:
         for conta, motivo in coleta().items():
-            print(f"{conta}: sem leitura nova. {motivo}")
+            print(T('{0}: sem leitura nova. {1}').format(conta, motivo))
     except (OSError, ValueError, subprocess.SubprocessError) as e:
-        print(f"A coleta falhou ({type(e).__name__}); o painel mostra a anterior.", file=sys.stderr)
+        print(T('A coleta falhou ({0}); o painel mostra a anterior.').format(type(e).__name__), file=sys.stderr)
 
 
 def main():
+    os.environ["USOIA_FUSO"] = "local"
     argumentos = sys.argv[1:]
     os.umask(0o077)  # tudo o que o painel e o coletor gravam fica só para este usuário
     os.makedirs(PASTA, mode=0o700, exist_ok=True)
@@ -138,10 +140,10 @@ def main():
         if not s.connect_ex(("127.0.0.1", porta)):
             if abre:
                 webbrowser.open(endereco)
-            sys.exit(f"Já há algo na porta {porta}. Se for o painel, ele está em {endereco}")
+            sys.exit(T('Já há algo na porta {0}. Se for o painel, ele está em {1}').format(porta, endereco))
     if not os.path.exists(SENHAS):
         define_senha()
-    print("Lendo os dados deste computador...")
+    print(T('Lendo os dados deste computador...'))
     atualiza()
 
     def repete():
@@ -153,7 +155,7 @@ def main():
     # O mesmo servidor do painel, só neste computador e neste processo.
     os.environ.update(HOST="127.0.0.1", PORTA=str(porta), WWW=os.path.join(RAIZ, "www"), DADOS=DADOS,
                       SENHAS=SENHAS, TOKEN_MCP=os.path.join(PASTA, "sem_token"))
-    print(f"Painel em {endereco} (só neste computador). Ctrl+C para fechar.")
+    print(T('Painel em {0} (só neste computador). Ctrl+C para fechar.').format(endereco))
     if abre:
         threading.Timer(1, webbrowser.open, [endereco]).start()
     sys.dont_write_bytecode = True
