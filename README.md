@@ -6,7 +6,7 @@
 
 For people on entry plans (Claude Pro, ChatGPT Plus, GLM Lite) or with several agents drawing from the same limit. Free software (GPL-3.0), no uso-ia account: it runs on your computer or your server.
 
-> English and Portuguese: the dashboard follows your browser (with a switch), MCP answers and terminal messages follow your system language (`USOIA_IDIOMA=en` or `pt` to choose; a server defaults to Portuguese). Field names in MCP answers are in Portuguese. Days follow your computer's time zone.
+> English and Portuguese: the dashboard follows your browser (with a switch), MCP answers and terminal messages follow your system language (`USOIA_IDIOMA=en` or `pt` to choose; a server defaults to Portuguese). Field names in MCP answers are in Portuguese. The local MCP and collector use your computer's time zone; the server MCP uses UTC-3; the dashboard keeps PC daily totals on the date they were collected and shows everything else in your browser's time zone.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark-en.png">

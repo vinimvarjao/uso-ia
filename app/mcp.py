@@ -4,12 +4,12 @@ As contas repetem as de www/app.js: quem mudar uma muda a outra.
 """
 import datetime, json, os
 from collections import defaultdict
-from idioma import T, categoria
+from idioma import T, categoria, rotulos
 
 # No computador (USOIA_FUSO=local) vale o fuso dele. No servidor, o container está em UTC e não tem tzdata: UTC-3.
 FUSO = None if os.environ.get("USOIA_FUSO") == "local" else datetime.timezone(datetime.timedelta(hours=-3))
 VERSOES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-GATILHO = {"dm": T('Conversa direta'), "mention": T('Menção em grupo'), "router": T('Roteamento de mensagem')}
+GATILHO = {"dm": 'Conversa direta', "mention": 'Menção em grupo', "router": 'Roteamento de mensagem'}
 GRANDE = 200_000
 DURA = {"five_hour": datetime.timedelta(hours=5), "seven_day": datetime.timedelta(days=7)}
 SEM_REGISTRO = ("antigravity", "gemini", "opencode")  # ferramentas que não gravam a que horas rodaram
@@ -78,7 +78,7 @@ class Dados:
         self.planos = list(nomes)[:7]
         self.linhas, self.contextos, self.blocos = [], [], []
         for origem, d in (("agentes", ag), ("pc", pc)):
-            sem_titulo = lambda x: T('Sessão sem título') if origem == "pc" else GATILHO.get(x.get("gatilho"), T('Outros'))
+            sem_titulo = lambda x: 'Sessão sem título' if origem == "pc" else GATILHO.get(x.get("gatilho"), 'Outros')
             for l in d.get("linhas") or []:
                 self.linhas.append({**l, "origem": origem, "rotina": origem == "agentes" and bool(l.get("tarefa")),
                                     "dia": dia_da_linha(l["at"]), "plano": self.plano(l.get("conta")),
@@ -93,7 +93,7 @@ class Dados:
 
     def plano(self, conta):
         p = sem_origem(conta)
-        return p if p in self.planos else T('Outros')
+        return p if p in self.planos else 'Outros'
 
 
 # ---------------------------------------------------------------- filtros
@@ -339,7 +339,7 @@ def orcamento(d, a):
         semana = x["janelas"].get("seven_day") or {}
         idade = round((agora() - instante(x["lido"])).total_seconds() / 60) if x["lido"] else None
         usa = [{"ferramenta": e.get("ferramenta"), "como": e.get("como")} for e in d.executores if d.plano(e.get("conta")) == p]
-        nome = "5 horas" if kind == "five_hour" else "semana"
+        nome = T("5 horas") if kind == "five_hour" else T("semana")
         if margem <= 0:
             situacao, motivo = "parar", T('A janela de {0} já chegou ao teto de {1}%.').format(nome, teto)
         elif idade is None or idade > 30:
@@ -497,13 +497,13 @@ def chama(pasta, nome, argumentos):
         try:
             desconhecidos = set(argumentos) - set(props)
             if desconhecidos:
-                raise ValueError(f"Argumento desconhecido: {', '.join(sorted(desconhecidos))}. Aceitos: {', '.join(props) or 'nenhum'}.")
+                raise ValueError(T("Argumento desconhecido: {0}. Aceitos: {1}.").format(', '.join(sorted(desconhecidos)), ', '.join(props) or T('nenhum')))
             for k, v in argumentos.items():
                 if "enum" in props[k] and v not in props[k]["enum"]:
                     raise ValueError(T('{0} deve ser um de: {1}.').format(k, ', '.join(props[k]['enum'])))
-            r, erro = json.dumps(funcao(Dados(pasta), argumentos), ensure_ascii=False, separators=(",", ":")), False
+            r, erro = json.dumps(rotulos(funcao(Dados(pasta), argumentos)), ensure_ascii=False, separators=(",", ":")), False
         except (ValueError, TypeError, KeyError, AttributeError) as e:
-            r, erro = f"Erro: {e}", True
+            r, erro = T("Erro: {0}").format(e), True
         return {"content": [{"type": "text", "text": r}], "isError": erro}
     return None
 

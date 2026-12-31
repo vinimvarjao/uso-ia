@@ -55,7 +55,26 @@ def categoria(nome):
     return CATEGORIAS.get(nome, nome)
 
 
-TEXTOS = {"5 horas": "5 hours", "semana": "week", "  {0}: {1}% usado, renova {2}": "  {0}: {1}% used, resets {2}",
+# Valores que o código usa para agrupar e filtrar: ficam em português por dentro e só mudam na resposta.
+ROTULOS = {"Outros": "Other", "Sessão sem título": "Untitled session", "Conversa direta": "Direct chat", "Menção em grupo": "Group mention",
+           "Roteamento de mensagem": "Message routing", "5 horas": "5 hours", "semana": "week"}
+
+
+def rotulos(v):
+    if not EN:
+        return v
+    if isinstance(v, dict):
+        return {k: rotulos(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [rotulos(x) for x in v]
+    return ROTULOS.get(v, v) if isinstance(v, str) else v
+
+
+TEXTOS = {"Argumento desconhecido: {0}. Aceitos: {1}.": "Unknown argument: {0}. Accepted: {1}.",
+          "Argumento desconhecido. Aceitos: {0}.": "Unknown argument. Accepted: {0}.",
+          "nenhum": "none", "Erro: {0}": "Error: {0}", "sem versão": "no version", "Python {0} em {1}": "Python {0} on {1}",
+          "\n{0}: SEM LEITURA. {1}": "\n{0}: NO READING. {1}",
+          "5 horas": "5 hours", "semana": "week", "  {0}: {1}% usado, renova {2}": "  {0}: {1}% used, resets {2}",
           "%d/%m %H:%M": "%m/%d %H:%M",
           "sem data": "no date",
           "\nNenhum plano encontrado neste computador.": "\nNo plan found on this computer.",

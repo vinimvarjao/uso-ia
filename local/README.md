@@ -4,7 +4,7 @@
 
 No server and no agentes.chat needed. Claude Code can ask, before delegating, how much is left of **Claude**, **ChatGPT (Codex)**, **Gemini** (Antigravity CLI) and **GLM Coding Plan** and when each one resets. It also has a [dashboard](#dashboard) with spend by folder and conversation for Claude Code and Codex.
 
-Tested on Linux and, with fake programs and records, on GitHub Actions Windows. Not yet tried on Windows with real accounts. English or Portuguese, following your system language (`USOIA_IDIOMA` to choose).
+Tested on Linux and, with fake programs and records, on GitHub Actions Windows. Not yet tried on Windows with real accounts. English or Portuguese: the dashboard follows your browser; MCP answers and terminal messages follow your system language (`USOIA_IDIOMA` to choose).
 
 ## Install on Windows (no WSL)
 

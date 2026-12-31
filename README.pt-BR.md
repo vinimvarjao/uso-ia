@@ -6,7 +6,7 @@
 
 Para quem usa plano de entrada (Claude Pro, ChatGPT Plus, GLM Lite) ou tem vários agentes gastando o mesmo limite. Software livre (GPL-3.0), sem conta no uso-ia: roda no seu computador ou no seu servidor.
 
-> Em português ou inglês: o painel segue o navegador (com botão de troca), o MCP e as mensagens do terminal seguem o idioma do sistema (`USOIA_IDIOMA=en` ou `pt` para escolher; no servidor, o padrão é português). Os dias seguem o fuso do seu computador.
+> Em português ou inglês: o painel segue o navegador (com botão de troca), o MCP e as mensagens do terminal seguem o idioma do sistema (`USOIA_IDIOMA=en` ou `pt` para escolher; no servidor, o padrão é português). O MCP local e o coletor usam o fuso do seu computador; o MCP do servidor usa UTC-3; o painel mantém os totais diários do PC na data em que foram coletados e mostra o resto no fuso do navegador.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/dashboard-dark.png">

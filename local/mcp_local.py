@@ -7,7 +7,7 @@ import json, os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
 os.environ["USOIA_FUSO"] = "local"
 import limites
-from idioma import T
+from idioma import T, rotulos
 import mcp
 
 INSTRUCOES = """Limite dos planos de IA do usuário neste computador. Antes de delegar trabalho a outra IA ou a subagentes,
@@ -70,7 +70,7 @@ def chama(nome, argumentos):
     try:
         aceitos = next(f for f in FERRAMENTAS if f["name"] == nome)["inputSchema"]["properties"]
         if set(argumentos) - set(aceitos):
-            raise ValueError(f"Argumento desconhecido. Aceitos: {', '.join(aceitos)}.")
+            raise ValueError(T("Argumento desconhecido. Aceitos: {0}.").format(', '.join(aceitos)))
         coletado = limites.dados()
         velhas = {c["conta"]: T('a leitura tem mais de 5 minutos') for c in coletado["contas"] if limites.idade(c) > limites.VALIDADE}
         falhas, d = velhas | coletado["falhas"], retrato(coletado)
@@ -79,9 +79,9 @@ def chama(nome, argumentos):
             desconfia(resultado, d, falhas)
         if falhas:
             resultado["sem_leitura"] = falhas
-        texto, erro = json.dumps(resultado, ensure_ascii=False, separators=(",", ":")), False
+        texto, erro = json.dumps(rotulos(resultado), ensure_ascii=False, separators=(",", ":")), False
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:
-        texto, erro = f"Erro: {type(e).__name__}: {e}", True
+        texto, erro = T("Erro: {0}").format(f"{type(e).__name__}: {e}"), True
     return {"content": [{"type": "text", "text": texto}], "isError": erro}
 
 

@@ -415,7 +415,7 @@ def versao(binario):
         return T('não encontrado')
     try:
         _, saida = roda([binario, "--version"], 30, env=ambiente_limpo())
-        return f"{sem_casa(binario)} ({saida.strip()[:60] or 'sem versão'})"
+        return f"{sem_casa(binario)} ({saida.strip()[:60] or T('sem versão')})"
     except (OSError, subprocess.SubprocessError) as e:
         return T('{0} (não abriu: {1})').format(sem_casa(binario), type(e).__name__)
 
@@ -423,7 +423,7 @@ def versao(binario):
 def diagnostico():
     """O que foi achado neste computador. Não mostra chave, senha, token nem texto de conversa."""
     cfg = config()
-    print(f"Python {sys.version.split()[0]} em {sys.platform}")
+    print(T("Python {0} em {1}").format(sys.version.split()[0], sys.platform))
     print("claude:", versao(programa("claude", cfg.get("claude"))))
     print("codex: ", versao(programa("codex", cfg.get("codex"))))
     print("agy:   ", versao(programa_agy(cfg.get("agy"))))
@@ -438,7 +438,7 @@ def diagnostico():
             volta = datetime.datetime.fromisoformat(w["resetsAt"].replace("Z", "+00:00")).astimezone() if w["resetsAt"] else None
             print(T("  {0}: {1}% usado, renova {2}").format(nome, w['usedPercent'], volta.strftime(T('%d/%m %H:%M')) if volta else T('sem data')))
     for conta, motivo in d["falhas"].items():
-        print(f"\n{conta}: SEM LEITURA. {motivo}")
+        print(T("\n{0}: SEM LEITURA. {1}").format(conta, motivo))
     if not d["executores"]:
         print(T("\nNenhum plano encontrado neste computador."))
     return 0 if d["contas"] and not d["falhas"] else 1
