@@ -13,6 +13,7 @@ const mediana = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1
 const GATILHO = {dm: 'Conversa direta', mention: 'Menção em grupo', router: 'Roteamento de mensagem'};
 const estado = {periodo: '7', de: '', ate: '', origem: 'tudo', grupo: 'quem', cache: false, recentes: 7};
 let linhas = [], blocos = [], contas = [], historico = [], atividade = [], gerado = {}, contextos = [], todosContextos = false, todoRanking = false, todosAchados = false;
+let soPC = false;
 // O que está escolhido na aba Agora: o limite aberto ("plano|janela"), a janela mostrada e o filtro da visão geral.
 const visao = {aberto: null, qual: 'atual', tipo: 'seven_day'};
 const largo = matchMedia('(min-width:70rem)');
@@ -164,8 +165,8 @@ function listaTarefas(tarefas, total, abertas) {
 }
 
 function avisos() {
-  const atrasados = [['pc', 'O PC', 'nele'], ['agentes', 'O agentes.chat', 'nele']].filter(([k]) => !gerado[k] || Date.now() - gerado[k] > PRAZO[k]);
-  if (!atrasados.length) return `<p class="fraco envio">PC enviou até ${momento(gerado.pc)} · agentes.chat até ${momento(gerado.agentes)}</p>`;
+  const atrasados = [['pc', 'O PC', 'nele'], ['agentes', 'O agentes.chat', 'nele']].filter(([k]) => !(soPC && k === 'agentes')).filter(([k]) => !gerado[k] || Date.now() - gerado[k] > PRAZO[k]);
+  if (!atrasados.length) return `<p class="fraco envio">PC enviou até ${momento(gerado.pc)} ${soPC ? '' : `· agentes.chat até ${momento(gerado.agentes)}`}</p>`;
   return atrasados.map(([k, nome, ele]) => `<p class="alerta-envio">${gerado[k] ? `${nome} não envia desde ${momento(gerado[k])}. O que rodou ${ele} depois disso ainda não aparece aqui.` : `${nome} não enviou dados.`}</p>`).join('');
 }
 
@@ -297,7 +298,7 @@ function cabecalho() {
   const nome = p === 'hoje' ? 'hoje' : p === 'ontem' ? 'ontem' : /^\d+$/.test(p) ? `nos últimos ${p} dias` : dias.length === 1 ? 'em ' + diaBR(dias[0]) : `de ${diaBR(dias[0])} a ${diaBR(dias.at(-1))}`;
   $('#total').innerHTML = `${fmt(soma(ls))} <span>tokens ${estado.cache ? 'com releitura de cache' : 'novos'} ${nome}</span>`;
   const total = soma(ls), parte = o => Math.round(soma(ls.filter(l => l.origem === o)) / (total || 1) * 100);
-  const partes = estado.origem === 'tudo' ? `${parte('pc')}% no seu PC, ${parte('agentes')}% no agentes.chat` : `Só ${estado.origem === 'pc' ? 'o seu PC' : 'o agentes.chat'}`;
+  const partes = soPC ? 'Neste computador' : estado.origem === 'tudo' ? `${parte('pc')}% no seu PC, ${parte('agentes')}% no agentes.chat` : `Só ${estado.origem === 'pc' ? 'o seu PC' : 'o agentes.chat'}`;
   $('#detalhe-total').textContent = total ? partes : '';
 }
 
@@ -463,7 +464,8 @@ async function carrega() {
   gerado = Object.fromEntries([['agentes', ag], ['pc', pc]].filter(([, d]) => d?.geradoEm).map(([k, d]) => [k, new Date(d.geradoEm).getTime()]));
   contas = [...(ag?.contas || []), ...(pc?.contas || []), ...(frescas?.contas || [])];
   linhas = [];
-  const nomes = new Set([...(ag?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
+  soPC = !ag && !!pc?.planos; // painel local: só este computador
+  const nomes = new Set([...(ag?.planos || []), ...(pc?.planos || []), ...(ag?.contas || []).map(c => semOrigem(c.conta))]);
   PLANOS = [...[...nomes].slice(0, 7), 'Outros'];
   for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const l of d?.linhas || []) {
     linhas.push({...l, origem, rotina: origem === 'agentes' && !!l.tarefa, dia: diaDe(l.at), plano: planoDe(l.conta),
@@ -476,7 +478,8 @@ async function carrega() {
   contextos = [];
   for (const [origem, d] of [['agentes', ag], ['pc', pc]]) for (const c of d?.contextos || [])
     contextos.push({...c, origem, quem: c.quem || 'sem agente', tarefa: c.tarefa || (origem === 'pc' ? 'Sessão sem título' : GATILHO[c.gatilho] || 'Outros')});
-  $('#atualizado').innerHTML = [['agentes.chat', ag], ['Meu PC', pc]].map(([nome, d]) => !d ? `<span class="atencao">${nome}: sem dados</span>`
+  $('[data-f="origem"]').style.display = soPC ? 'none' : '';
+  $('#atualizado').innerHTML = [['agentes.chat', ag], ['Meu PC', pc]].filter(([nome]) => !(soPC && nome === 'agentes.chat')).map(([nome, d]) => !d ? `<span class="atencao">${nome}: sem dados</span>`
     : `<span class="${Date.now() - new Date(d.geradoEm) > 2 * 36e5 ? 'atencao' : ''}">${nome}: ${momento(d.geradoEm)}</span>`).join(' · ');
   planos(); anormal(); desenha();
 }

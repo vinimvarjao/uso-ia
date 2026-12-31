@@ -1,8 +1,8 @@
 # uso-ia local: limites no seu computador
 
-Para quem não tem servidor nem agentes.chat. O Claude Code pergunta, antes de delegar, quanto resta do **Claude**, do **ChatGPT (Codex)** e do **GLM Coding Plan** e quando cada um renova. Roda só no seu computador; não há painel nesta versão, nem o gasto por tarefa.
+Para quem não tem servidor nem agentes.chat. O Claude Code pergunta, antes de delegar, quanto resta do **Claude**, do **ChatGPT (Codex)** e do **GLM Coding Plan** e quando cada um renova. Roda só no seu computador. Também tem o [painel](#painel-no-computador), a mesma página da versão de servidor, com o gasto por pasta e conversa do Claude Code e do Codex.
 
-Testado em Linux e, com programas de mentira, no Windows do GitHub Actions. Em Windows com contas reais ainda não foi testado.
+Testado em Linux e, com programas e registros de mentira, no Windows do GitHub Actions. Em um Windows com contas reais ainda não foi testado.
 
 ## Instalar no Windows (sem WSL)
 
@@ -14,9 +14,30 @@ Testado em Linux e, com programas de mentira, no Windows do GitHub Actions. Em W
    ```
 
    Ele confere o Python (instala pelo `winget` só se você confirmar), registra o MCP no Claude Code e roda o diagnóstico, sempre perguntando antes.
-3. Cole no seu `CLAUDE.md`: `Antes de delegar trabalho a outra IA, chame uso_orcamento do MCP uso-ia.`
+3. Para abrir a tela: `py -3 local\painel.py` (veja [Painel no computador](#painel-no-computador)).
+4. Cole no seu `CLAUDE.md`: `Antes de delegar trabalho a outra IA, chame uso_orcamento do MCP uso-ia.`
 
 No Linux: `claude mcp add --scope user uso-ia -- python3 /caminho/uso-ia/local/mcp_local.py`.
+
+## Painel no computador
+
+```powershell
+py -3 local\painel.py
+```
+
+(No Linux, `python3 local/painel.py`.) Na primeira vez pede um usuário e uma senha de 12 caracteres ou mais, guardados só neste computador. Abre `http://127.0.0.1:8790`, atualiza a cada 5 minutos e fecha com Ctrl+C ou fechando a janela. `--senha` troca a senha.
+
+Só o próprio computador alcança esse endereço. Fica de fora, nesta versão: bots do agentes.chat, OpenBot, Gemini e o limite dos planos deles.
+
+### No celular
+
+O app Android (e o navegador do celular) precisam de `https`. Sem abrir porta no roteador, o caminho é uma rede privada como o [Tailscale](https://tailscale.com/kb/1242/tailscale-serve): instale no computador e no celular, com a mesma conta, e no computador rode
+
+```powershell
+tailscale serve --bg 8790
+```
+
+Ele mostra um endereço `https://nome-do-pc.sua-rede.ts.net`; digite-o no app. Ele só abre dentro da sua rede Tailscale. Se essa rede é dividida com outras pessoas, elas também chegam à tela de login (a não ser que as regras de acesso da rede impeçam): a senha é o que protege. Para desligar: `tailscale serve reset` (apaga também outras publicações do `serve`). Não use `tailscale funnel`, que publica na internet. O computador precisa estar ligado, com o painel aberto. Ainda não testado.
 
 ## Conferir
 

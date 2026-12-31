@@ -2,7 +2,7 @@ name: uso-ia local
 
 on:
   push:
-    branches: [main, local-windows]
+    branches: [main, painel-local]
   pull_request:
 
 permissions:
@@ -23,6 +23,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python local/teste.py
+      - run: python local/teste_painel.py
       # Windows PowerShell 5.1 (o que vem no sistema). Responde "não" a tudo: nada é instalado nem registrado.
       - name: instalar.ps1
         if: runner.os == 'Windows'
