@@ -203,7 +203,13 @@ class MainActivity : ComponentActivity() {
         Scaffold(
             containerColor = Fundo,
             topBar = {
-                TopAppBar(title = { Text("uso-ia", fontSize = 18.sp) }, actions = {
+                TopAppBar(title = {
+                    Column {
+                        Text("uso-ia", fontSize = 18.sp)
+                        if (aba == "agora" && !noSite && consultado > 0)
+                            Text("Atualizado ${quando(consultado, System.currentTimeMillis())}", color = Fraco, fontSize = 12.sp)
+                    }
+                }, actions = {
                     TextButton({ menu = true }) { Text("⋮", fontSize = 22.sp, color = Fraco) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text("Sair") }, { menu = false; esquece(); entrar = true })

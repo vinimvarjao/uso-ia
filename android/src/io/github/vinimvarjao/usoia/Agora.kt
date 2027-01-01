@@ -45,51 +45,69 @@ internal fun Agora(planos: List<Plano>, consultado: Long, aviso: String?, detalh
     val agora = System.currentTimeMillis()
     val topo = resumo(planos, agora)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(if (consultado == 0L) "Carregando…" else "Atualizado ${quando(consultado, agora)}", color = Fraco, fontSize = 13.sp)
         if (aviso != null) Text(aviso, color = Atencao, fontSize = 14.sp)
-        if (consultado != 0L) {
-            Text(topo.titulo, Modifier.padding(top = 8.dp), color = Texto, fontSize = 26.sp, lineHeight = 33.sp, fontWeight = FontWeight.Medium)
-            topo.linhas.forEach { Text(it, color = Fraco, fontSize = 14.sp) }
-            Text("Livre em cada limite", Modifier.padding(top = 16.dp), color = Texto, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            planos.forEach { CartaoPlano(it, agora) }
+        if (consultado == 0L) Text("Carregando…", color = Fraco, fontSize = 14.sp)
+        else {
+            Situacao(topo)
+            Text("Quanto está livre", Modifier.padding(start = 4.dp, top = 4.dp), color = Fraco, fontSize = 13.sp)
+            planos.chunked(2).forEach { par ->
+                // Os dois da linha ficam com a mesma altura; se um nome quebrar, o vizinho reserva as duas linhas.
+                var linhas by remember(par.map { it.nome }) { mutableIntStateOf(1) }
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    par.forEach { CartaoPlano(it, agora, Modifier.weight(1f).fillMaxHeight(), linhas) { n -> linhas = maxOf(linhas, n) } }
+                    if (par.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
             Grafico(planos, agora)
             TextButton(onClick = detalhes, Modifier.align(Alignment.CenterHorizontally)) { Text("Detalhes e alertas no painel") }
         }
     }
 }
 
+/** A frase do topo num cartão só, com a cor do que ela diz. */
 @Composable
-private fun Caixa(conteudo: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(20.dp),
+private fun Situacao(r: Resumo) = Caixa {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.padding(top = 7.dp).size(12.dp).clip(CircleShape).background(corDe(r.nivel, Color(0xFF5EEAD4))))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(r.titulo, color = Texto, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium)
+            r.linhas.forEach { Text(it, color = Fraco, fontSize = 14.sp, lineHeight = 19.sp) }
+        }
+    }
+}
+
+@Composable
+private fun Caixa(modificador: Modifier = Modifier, conteudo: @Composable ColumnScope.() -> Unit) =
+    Column(modificador.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp), content = conteudo)
 
 @Composable
-private fun CartaoPlano(p: Plano, agora: Long) = Caixa {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(p.nome, Modifier.weight(1f), color = Texto, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        if (p.lido > 0 && agora - p.lido > 3 * 3_600_000L) Text("lido ${quando(p.lido, agora)}", color = Atencao, fontSize = 12.sp)
-    }
+private fun CartaoPlano(p: Plano, agora: Long, modificador: Modifier, linhas: Int, mediu: (Int) -> Unit) = Caixa(modificador) {
+    Text(p.nome, color = Texto, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
+        minLines = linhas, maxLines = 2, onTextLayout = { mediu(it.lineCount) })
     Barra("5 horas", p.cinco, agora)
     Barra("Semana", p.semana, agora)
+    if (p.lido > 0 && agora - p.lido > 3 * 3_600_000L)
+        Text("lido ${quando(p.lido, agora)}", color = Atencao, fontSize = 12.sp)
 }
 
 @Composable
 private fun Barra(nome: String, j: Janela?, agora: Long) {
     val l = j?.limite
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(nome, Modifier.width(60.dp), color = Fraco, fontSize = 13.sp)
-            Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(Trilho)) {
-                if (l != null) Box(Modifier.fillMaxWidth((100 - l.usado) / 100f).fillMaxHeight().background(corDe(l.nivel, Neutro)))
-            }
-            Text(if (l == null) "–" else "${100 - l.usado}%", Modifier.width(48.dp), color = corDe(l?.nivel ?: Limite.NORMAL),
-                fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row {
+            Text(nome, Modifier.weight(1f).alignByBaseline(), color = Fraco, fontSize = 12.sp, maxLines = 1)
+            Text(if (l == null) "–" else "${100 - l.usado}%", Modifier.alignByBaseline(), color = corDe(l?.nivel ?: Limite.NORMAL),
+                fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Trilho)) {
+            if (l != null) Box(Modifier.fillMaxWidth((100 - l.usado) / 100f).fillMaxHeight().background(corDe(l.nivel, Neutro)))
         }
         if (l != null && l.renova > 0 && (l.usado >= 50 || l.nivel != Limite.NORMAL))
-            Text("renova ${quando(l.renova, agora)}", Modifier.padding(start = 72.dp, top = 2.dp), color = Fraco, fontSize = 12.sp)
+            Text("renova ${quando(l.renova, agora)}", color = Fraco, fontSize = 12.sp)
     }
 }
 
