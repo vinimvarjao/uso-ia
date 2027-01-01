@@ -4,10 +4,12 @@ As contas repetem as de www/app.js: quem mudar uma muda a outra.
 """
 import datetime, json, os
 from collections import defaultdict
+from idioma import T, Rotulo, categoria, rotulos
 
-FUSO = datetime.timezone(datetime.timedelta(hours=-3))  # America/Fortaleza; a imagem Alpine não tem tzdata
+# No computador (USOIA_FUSO=local) vale o fuso dele. No servidor, o container está em UTC e não tem tzdata: UTC-3.
+FUSO = None if os.environ.get("USOIA_FUSO") == "local" else datetime.timezone(datetime.timedelta(hours=-3))
 VERSOES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-GATILHO = {"dm": "Conversa direta", "mention": "Menção em grupo", "router": "Roteamento de mensagem"}
+GATILHO = {"dm": Rotulo('Conversa direta'), "mention": Rotulo('Menção em grupo'), "router": Rotulo('Roteamento de mensagem')}
 GRANDE = 200_000
 DURA = {"five_hour": datetime.timedelta(hours=5), "seven_day": datetime.timedelta(days=7)}
 SEM_REGISTRO = ("antigravity", "gemini", "opencode")  # ferramentas que não gravam a que horas rodaram
@@ -35,6 +37,11 @@ def instante(s):
 
 def dia_de(d):
     return d.astimezone(FUSO).date()
+
+
+def dia_da_linha(at):
+    # O total diário do PC vem como "meio-dia em UTC-3": vale a data dele, não o instante no fuso de quem lê.
+    return datetime.date.fromisoformat(at[:10]) if at.endswith("T12:00:00-03:00") else dia_de(instante(at))
 
 
 def sem_origem(conta):
@@ -71,10 +78,10 @@ class Dados:
         self.planos = list(nomes)[:7]
         self.linhas, self.contextos, self.blocos = [], [], []
         for origem, d in (("agentes", ag), ("pc", pc)):
-            sem_titulo = lambda x: "Sessão sem título" if origem == "pc" else GATILHO.get(x.get("gatilho"), "Outros")
+            sem_titulo = lambda x: Rotulo('Sessão sem título') if origem == "pc" else GATILHO.get(x.get("gatilho"), Rotulo('Outros'))
             for l in d.get("linhas") or []:
                 self.linhas.append({**l, "origem": origem, "rotina": origem == "agentes" and bool(l.get("tarefa")),
-                                    "dia": dia_de(instante(l["at"])), "plano": self.plano(l.get("conta")),
+                                    "dia": dia_da_linha(l["at"]), "plano": self.plano(l.get("conta")),
                                     "quem": l.get("quem") or "sem agente", "tarefa": l.get("tarefa") or sem_titulo(l)})
             for b in d.get("blocos") or []:
                 self.blocos.append({**b, "origem": origem, "meio": instante(b["at"]) + datetime.timedelta(seconds=450),
@@ -86,7 +93,7 @@ class Dados:
 
     def plano(self, conta):
         p = sem_origem(conta)
-        return p if p in self.planos else "Outros"
+        return p if p in self.planos else Rotulo('Outros')
 
 
 # ---------------------------------------------------------------- filtros
@@ -109,7 +116,8 @@ def filtra(itens, a, de, ate):
         if a.get("origem") and l["origem"] != a["origem"]:
             return False
         for campo in ("quem", "tarefa", "plano", "modelo"):
-            if a.get(campo) and a[campo].casefold() not in str(l.get(campo) or "").casefold():
+            if a.get(campo) and a[campo].casefold() not in str(rotulos(l.get(campo)) or "").casefold() \
+                    and a[campo].casefold() not in str(l.get(campo) or "").casefold():
                 return False
         return True
 
@@ -225,7 +233,7 @@ def detalhe(d, plano, kind, fim, usado, limite):
     inicio = fim - DURA[kind]
     r = {"usado_percent": usado, "de": local(inicio), "ate": local(fim)}
     if plano.lower().startswith(SEM_REGISTRO):
-        return {**r, "sem_detalhe": "Esta ferramenta não registra a que horas rodou."}
+        return {**r, "sem_detalhe": T('Esta ferramenta não registra a que horas rodou.')}
     if usado:
         r.update(divide(d, plano, kind, fim, usado))
     tarefas = tarefas_de(d, plano, inicio, fim)
@@ -283,11 +291,11 @@ def com_folga(estado, plano):
 
 def ritmo(j):
     if j["usado"] >= 100:
-        return "Esgotado até " + local(j["fim"])
+        return T('Esgotado até ') + local(j["fim"])
     if not j["acaba"]:
-        return "Dá para chegar até a renovação."
+        return T('Dá para chegar até a renovação.')
     f = ((100 - j["usado"]) / (1 - j["passou"])) / (j["usado"] / j["passou"])
-    return f"Para chegar até a renovação, gaste cerca de {round(f * 100)}% do ritmo atual."
+    return T('Para chegar até a renovação, gaste cerca de {0}% do ritmo atual.').format(round(f * 100))
 
 
 def planos(d, a):
@@ -296,18 +304,18 @@ def planos(d, a):
     limite = max(1, min(30, int(a.get("tarefas") or 5)))
     saida = []
     for p, x in estado.items():
-        if filtro not in p.casefold():
+        if filtro not in p.casefold() and filtro not in rotulos(p).casefold():
             continue
         janelas = []
         for kind, j in x["janelas"].items():
-            item = {"janela": "5 horas" if kind == "five_hour" else "semana", "usado_percent": j["usado"],
+            item = {"janela": Rotulo("5 horas" if kind == "five_hour" else "semana"), "usado_percent": j["usado"],
                     "livre_percent": max(0, 100 - j["usado"]), "periodo_decorrido_percent": round(j["passou"] * 100),
                     "renova": local(j["fim"]) if j["aberta"] else None, "ja_renovou_sem_nova_leitura": j["venceu"]}
             if j["aberta"]:
                 if j["usado"] >= 100:
-                    item["aviso"] = "Limite atingido."
+                    item["aviso"] = T('Limite atingido.')
                 elif j["acaba"]:
-                    item["aviso"] = "Nesse ritmo acaba em " + local(j["acaba"])
+                    item["aviso"] = T('Nesse ritmo acaba em ') + local(j["acaba"])
                 item["atual"] = detalhe(d, p, kind, j["fim"], j["usado"], limite)
                 item["para_decidir"] = {"ritmo": ritmo(j), "com_folga": com_folga(estado, p)}
             antes = anterior(d, p, kind, j["fim"] if j["aberta"] else None)
@@ -323,7 +331,7 @@ def orcamento(d, a):
     filtro = (a.get("conta") or "").casefold()
     saida = []
     for p, x in estado_dos_planos(d).items():
-        if filtro not in p.casefold():
+        if filtro not in p.casefold() and filtro not in rotulos(p).casefold():
             continue
         reserva = a["reserva_percent"] if "reserva_percent" in a else d.reservas.get(p, d.reserva_geral)
         teto = 100 - max(0, min(90, int(reserva)))
@@ -332,18 +340,18 @@ def orcamento(d, a):
         semana = x["janelas"].get("seven_day") or {}
         idade = round((agora() - instante(x["lido"])).total_seconds() / 60) if x["lido"] else None
         usa = [{"ferramenta": e.get("ferramenta"), "como": e.get("como")} for e in d.executores if d.plano(e.get("conta")) == p]
-        nome = "5 horas" if kind == "five_hour" else "semana"
+        nome = T("5 horas") if kind == "five_hour" else T("semana")
         if margem <= 0:
-            situacao, motivo = "parar", f"A janela de {nome} já chegou ao teto de {teto}%."
+            situacao, motivo = "parar", T('A janela de {0} já chegou ao teto de {1}%.').format(nome, teto)
         elif idade is None or idade > 30:
-            situacao, motivo = "evitar", f"A leitura tem {idade} minutos; o número pode estar bem abaixo do real."
+            situacao, motivo = "evitar", T('A leitura tem {0} minutos; o número pode estar bem abaixo do real.').format(idade)
         elif semana.get("acaba"):
-            situacao, motivo = "evitar", "No ritmo atual, a semana acaba antes de renovar."
+            situacao, motivo = "evitar", T('No ritmo atual, a semana acaba antes de renovar.')
         else:
-            situacao, motivo = "pode", f"Quem limita é a janela de {nome}."
+            situacao, motivo = "pode", T('Quem limita é a janela de {0}.').format(nome)
             cinco = x["janelas"].get("five_hour") or {}
             if cinco.get("acaba"):
-                motivo += f" Atenção: no ritmo atual, a de 5 horas acaba {local(cinco['acaba'])}."
+                motivo += T(' Atenção: no ritmo atual, a de 5 horas acaba {0}.').format(local(cinco['acaba']))
         saida.append({"plano": p, "situacao": situacao, "pode_gastar_mais_percent": max(0, margem), "teto_percent": teto,
                       "janela_que_limita": nome, "usado_percent": j["usado"], "renova": local(j["fim"]) if j["aberta"] else None,
                       "motivo": motivo, "leitura_de_minutos_atras": idade, "executores": usa})
@@ -352,11 +360,11 @@ def orcamento(d, a):
     melhor = next((i for i in saida if i["situacao"] == "pode" and i["executores"]), None)
     return {"recomendacao": {"plano": melhor["plano"], "executores": melhor["executores"], "pode_gastar_mais_percent": melhor["pode_gastar_mais_percent"]} if melhor else None,
             "contas": saida,
-            "como_usar": ["Consulte antes de cada lote de agentes, não só no começo.",
-                          "Comece com um lote pequeno e veja quanto o percentual subiu antes de abrir mais.",
-                          "Use só contas com situação \"pode\"; pare quando a margem chegar a zero.",
-                          "O percentual de uma conta não vale o mesmo que o de outra.",
-                          "Se a recomendação vier vazia, avise o usuário em vez de gastar."],
+            "como_usar": [T('Consulte antes de cada lote de agentes, não só no começo.'),
+                          T('Comece com um lote pequeno e veja quanto o percentual subiu antes de abrir mais.'),
+                          T('Use só contas com situação "pode"; pare quando a margem chegar a zero.'),
+                          T('O percentual de uma conta não vale o mesmo que o de outra.'),
+                          T('Se a recomendação vier vazia, avise o usuário em vez de gastar.')],
             "dados_gerados_em": d.gerado}
 
 
@@ -384,7 +392,7 @@ def anomalias(d, a):
             if costume and v > 2 * costume and v > 1e5:
                 achados.append({"tipo": "dia", "origem": origem, "quem": quem, "quando": dia.isoformat(),
                                 "gastou": v, "costume": round(costume), "vezes": round(v / costume, 1)})
-    return {"criterio": "mais que o dobro da mediana, com pelo menos 3 medições anteriores (tokens novos)",
+    return {"criterio": T('mais que o dobro da mediana, com pelo menos 3 medições anteriores (tokens novos)'),
             "achados": sorted(achados, key=lambda x: -x["vezes"])[:20], "dados_gerados_em": d.gerado}
 
 
@@ -402,7 +410,7 @@ def soma_partes(lista):
         for nome, v in c.get("partes") or []:
             soma[nome] += v
     total = sum(soma.values()) or 1
-    return [{"o_que": n, "tokens": v, "percentual": round(v / total * 100, 1)} for n, v in sorted(soma.items(), key=lambda p: -p[1])]
+    return [{"o_que": categoria(n), "tokens": v, "percentual": round(v / total * 100, 1)} for n, v in sorted(soma.items(), key=lambda p: -p[1])]
 
 
 def ficha(c):
@@ -424,13 +432,13 @@ def contextos(d, a):
             "chats_grandes": sum(c["agora"] >= GRANDE for c in lista),
             "mediana_do_contexto": round(mediana([c["agora"] for c in lista])) if lista else 0,
             "o_que_mais_ocupa_somando_todos": soma_partes(lista), "maiores": [ficha(c) for c in lista[:limite]],
-            "nota": "A divisão do que ocupa o contexto é estimativa; o total vem da API."}
+            "nota": T('A divisão do que ocupa o contexto é estimativa; o total vem da API.')}
 
 
 def chat(d, a):
     achados = [c for c in d.contextos if c["id"] == a.get("id")]
     if not achados:
-        raise ValueError("Chat não encontrado. Pegue o id em uso_contextos.")
+        raise ValueError(T('Chat não encontrado. Pegue o id em uso_contextos.'))
     c = achados[0]
     gasto = [l for l in d.linhas if l["id"] == c["id"]]  # no PC o id é o da sessão; no agentes.chat, o da execução
     r = {**ficha(c), "o_que_ocupa": soma_partes([c]), "resumido_em": c["resumos"], "evolucao_do_contexto": c["serie"]}
@@ -443,36 +451,36 @@ def texto(descricao):
     return {"type": "string", "description": descricao}
 
 
-PERIODO = {"dias": {"type": "integer", "minimum": 1, "maximum": 90, "description": "Últimos N dias, contando hoje. Padrão: 7."},
-           "de": texto("Primeiro dia (AAAA-MM-DD). Substitui dias."), "ate": texto("Último dia (AAAA-MM-DD).")}
-ORIGEM = {"origem": {"type": "string", "enum": ["agentes", "pc"], "description": "Só agentes.chat ou só o computador."}}
-QUEM = {"quem": texto("Parte do nome do agente ou da pasta."), "tarefa": texto("Parte do título da tarefa, rotina ou sessão.")}
-USO = {**PERIODO, **ORIGEM, **QUEM, "plano": texto("Parte do nome do plano."), "modelo": texto("Parte do nome do modelo.")}
-LIMITE = {"limite": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Quantos itens. Padrão: 20."}}
+PERIODO = {"dias": {"type": "integer", "minimum": 1, "maximum": 90, "description": T('Últimos N dias, contando hoje. Padrão: 7.')},
+           "de": texto(T('Primeiro dia (AAAA-MM-DD). Substitui dias.')), "ate": texto(T('Último dia (AAAA-MM-DD).'))}
+ORIGEM = {"origem": {"type": "string", "enum": ["agentes", "pc"], "description": T('Só agentes.chat ou só o computador.')}}
+QUEM = {"quem": texto(T('Parte do nome do agente ou da pasta.')), "tarefa": texto(T('Parte do título da tarefa, rotina ou sessão.'))}
+USO = {**PERIODO, **ORIGEM, **QUEM, "plano": texto(T('Parte do nome do plano.')), "modelo": texto(T('Parte do nome do modelo.'))}
+LIMITE = {"limite": {"type": "integer", "minimum": 1, "maximum": 100, "description": T('Quantos itens. Padrão: 20.')}}
 
 FERRAMENTAS = [
-    ("uso_resumo", "Resumo do período", resumo, USO, [],
-     "Totais de tokens do período, comparação com o período anterior e divisão por origem, plano, modelo e dia."),
-    ("uso_planos", "Quanto resta de cada plano", planos,
-     {"conta": texto("Parte do nome da conta ou do plano. Padrão: todas."),
-      "tarefas": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Maiores gastos por janela. Padrão: 5."}}, [],
-     "Janelas de 5 horas e da semana de cada plano (atual e anterior): usado, livre, renovação, ritmo, uso interno, externo e sem origem, maiores gastos e onde há folga."),
-    ("uso_orcamento", "Onde dá para trabalhar", orcamento,
-     {"conta": texto("Parte do nome da conta ou do plano. Padrão: todas."),
-      "reserva_percent": {"type": "integer", "minimum": 0, "maximum": 90, "description": "Quanto deixar livre em cada conta. Padrão: o configurado (20)."}}, [],
-     "Para qualquer orquestrador, antes de abrir agentes: qual conta usar, com qual linha de comando, quanto ainda pode gastar sem passar do teto e quais evitar."),
-    ("uso_anomalias", "Fora do normal", anomalias, {}, [],
-     "Rotinas, agentes e pastas que gastaram mais que o dobro do próprio costume."),
-    ("uso_ranking", "Quem mais gasta", ranking_de_uso,
-     {**USO, **LIMITE, "agrupar": {"type": "string", "enum": list(CHAVES), "description": "Padrão: quem (agente ou pasta)."},
+    ("uso_resumo", T('Resumo do período'), resumo, USO, [],
+     T('Totais de tokens do período, comparação com o período anterior e divisão por origem, plano, modelo e dia.')),
+    ("uso_planos", T('Quanto resta de cada plano'), planos,
+     {"conta": texto(T('Parte do nome da conta ou do plano. Padrão: todas.')),
+      "tarefas": {"type": "integer", "minimum": 1, "maximum": 30, "description": T('Maiores gastos por janela. Padrão: 5.')}}, [],
+     T('Janelas de 5 horas e da semana de cada plano (atual e anterior): usado, livre, renovação, ritmo, uso interno, externo e sem origem, maiores gastos e onde há folga.')),
+    ("uso_orcamento", T('Onde dá para trabalhar'), orcamento,
+     {"conta": texto(T('Parte do nome da conta ou do plano. Padrão: todas.')),
+      "reserva_percent": {"type": "integer", "minimum": 0, "maximum": 90, "description": T('Quanto deixar livre em cada conta. Padrão: o configurado (20).')}}, [],
+     T('Para qualquer orquestrador, antes de abrir agentes: qual conta usar, com qual linha de comando, quanto ainda pode gastar sem passar do teto e quais evitar.')),
+    ("uso_anomalias", T('Fora do normal'), anomalias, {}, [],
+     T('Rotinas, agentes e pastas que gastaram mais que o dobro do próprio costume.')),
+    ("uso_ranking", T('Quem mais gasta'), ranking_de_uso,
+     {**USO, **LIMITE, "agrupar": {"type": "string", "enum": list(CHAVES), "description": T('Padrão: quem (agente ou pasta).')},
       "ordenar": {"type": "string", "enum": ["novos", "cache", "media_de_novos_por_execucao", "execucoes_ou_sessoes"],
-                  "description": "Padrão: novos."}}, [],
-     "Maiores gastos agrupados por agente/pasta, tarefa, plano, modelo, dia ou origem, com filtros."),
-    ("uso_contextos", "Contexto dos chats", contextos,
-     {**PERIODO, **ORIGEM, **QUEM, **LIMITE, "ordenar": {"type": "string", "enum": ["agora", "pico"], "description": "Padrão: agora."}}, [],
-     "Tamanho do contexto dos chats com atividade no período e o que mais o ocupa (ferramentas, arquivos, instruções)."),
-    ("uso_chat", "Detalhe de um chat", chat, {"id": texto("Id do chat, como vem de uso_contextos.")}, ["id"],
-     "Um chat: composição do contexto, evolução no tempo, resumos feitos e gasto."),
+                  "description": T('Padrão: novos.')}}, [],
+     T('Maiores gastos agrupados por agente/pasta, tarefa, plano, modelo, dia ou origem, com filtros.')),
+    ("uso_contextos", T('Contexto dos chats'), contextos,
+     {**PERIODO, **ORIGEM, **QUEM, **LIMITE, "ordenar": {"type": "string", "enum": ["agora", "pico"], "description": T('Padrão: agora.')}}, [],
+     T('Tamanho do contexto dos chats com atividade no período e o que mais o ocupa (ferramentas, arquivos, instruções).')),
+    ("uso_chat", T('Detalhe de um chat'), chat, {"id": texto(T('Id do chat, como vem de uso_contextos.'))}, ["id"],
+     T('Um chat: composição do contexto, evolução no tempo, resumos feitos e gasto.')),
 ]
 
 
@@ -490,13 +498,13 @@ def chama(pasta, nome, argumentos):
         try:
             desconhecidos = set(argumentos) - set(props)
             if desconhecidos:
-                raise ValueError(f"Argumento desconhecido: {', '.join(sorted(desconhecidos))}. Aceitos: {', '.join(props) or 'nenhum'}.")
+                raise ValueError(T("Argumento desconhecido: {0}. Aceitos: {1}.").format(', '.join(sorted(desconhecidos)), ', '.join(props) or T('nenhum')))
             for k, v in argumentos.items():
                 if "enum" in props[k] and v not in props[k]["enum"]:
-                    raise ValueError(f"{k} deve ser um de: {', '.join(props[k]['enum'])}.")
-            r, erro = json.dumps(funcao(Dados(pasta), argumentos), ensure_ascii=False, separators=(",", ":")), False
+                    raise ValueError(T('{0} deve ser um de: {1}.').format(k, ', '.join(props[k]['enum'])))
+            r, erro = json.dumps(rotulos(funcao(Dados(pasta), argumentos)), ensure_ascii=False, separators=(",", ":")), False
         except (ValueError, TypeError, KeyError, AttributeError) as e:
-            r, erro = f"Erro: {e}", True
+            r, erro = T("Erro: {0}").format(e), True
         return {"content": [{"type": "text", "text": r}], "isError": erro}
     return None
 
@@ -504,7 +512,7 @@ def chama(pasta, nome, argumentos):
 def responde(pasta, pedido):
     """Uma mensagem JSON-RPC. Devolve a resposta, ou None quando é só um aviso."""
     if not isinstance(pedido, dict) or not isinstance(pedido.get("method"), str):
-        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Pedido inválido"}}
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": T('Pedido inválido')}}
     if "id" not in pedido:
         return None
     metodo, p = pedido["method"], pedido.get("params") or {}
@@ -512,7 +520,7 @@ def responde(pasta, pedido):
     if metodo == "initialize":
         v = p.get("protocolVersion")
         return {**base, "result": {"protocolVersion": v if v in VERSOES else VERSOES[0], "capabilities": {"tools": {}},
-                                   "serverInfo": {"name": "uso-ia", "version": "1.0.0"}, "instructions": INSTRUCOES}}
+                                   "serverInfo": {"name": "uso-ia", "version": "1.0.0"}, "instructions": T(INSTRUCOES)}}
     if metodo == "ping":
         return {**base, "result": {}}
     if metodo == "tools/list":
@@ -520,6 +528,6 @@ def responde(pasta, pedido):
     if metodo == "tools/call":
         r = chama(pasta, p.get("name"), p.get("arguments") or {})
         if r is None:
-            return {**base, "error": {"code": -32602, "message": "Ferramenta desconhecida"}}
+            return {**base, "error": {"code": -32602, "message": T('Ferramenta desconhecida')}}
         return {**base, "result": r}
-    return {**base, "error": {"code": -32601, "message": "Método não suportado"}}
+    return {**base, "error": {"code": -32601, "message": T('Método não suportado')}}

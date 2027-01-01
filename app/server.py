@@ -1,5 +1,8 @@
-"""Servidor da página (login próprio e arquivos estáticos) e do MCP (token). Python 3.12 (usa crypt)."""
-import crypt, hashlib, hmac, json, os, sys, time, warnings
+"""Servidor da página (login próprio e arquivos estáticos) e do MCP (token).
+
+No servidor a senha vem do senha.sh (crypt, até o Python 3.12); no painel local, em PBKDF2, que roda em qualquer sistema.
+"""
+import hashlib, hmac, json, os, sys, time, warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs
@@ -11,9 +14,10 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 WWW = os.environ.get("WWW", "/srv/www")
 SENHAS = os.environ.get("SENHAS", "/srv/auth/htpasswd")
 TOKEN_MCP = os.environ.get("TOKEN_MCP", "/srv/auth/mcp_token")
+DADOS = os.environ.get("DADOS") or os.path.join(WWW, "data")
 DURA = 30 * 86400
 TIPOS = {"html": "text/html", "css": "text/css", "js": "text/javascript", "json": "application/json"}
-ABERTOS = {"/login": "login.html", "/estilo.css": "estilo.css"}
+ABERTOS = {"/login": "login.html", "/login.js": "login.js", "/estilo.css": "estilo.css"}
 FECHADOS = {"/": "index.html", "/app.js": "app.js", "/data/agentes.json": "data/agentes.json", "/data/pc.json": "data/pc.json", "/data/historico.json": "data/historico.json", "/data/leituras_pc.json": "data/leituras_pc.json"}
 falhas = {}  # ip -> instantes das últimas tentativas erradas
 
@@ -23,6 +27,17 @@ def usuarios():
             return dict(l.strip().split(":", 1) for l in f if ":" in l)
     except OSError:
         return {}
+
+def confere(senha, hash_):
+    if hash_.startswith("pbkdf2$"):
+        try:
+            _, voltas, sal, certo = hash_.split("$")
+            feito = hashlib.pbkdf2_hmac("sha256", senha.encode(), bytes.fromhex(sal), int(voltas)).hex()
+        except ValueError:
+            return False
+        return hmac.compare_digest(feito, certo)
+    import crypt  # só existe no Linux e saiu no Python 3.13
+    return hmac.compare_digest(crypt.crypt(senha, hash_) or "", hash_)
 
 def assina(usuario, expira, hash_):
     # A chave é o próprio hash: trocar a senha derruba as sessões abertas.
@@ -88,7 +103,7 @@ class Pagina(BaseHTTPRequestHandler):
             pedido = json.loads(self.rfile.read(tamanho))
         except ValueError:
             return self.responde(400)
-        resposta = mcp.responde(os.path.join(WWW, "data"), pedido)
+        resposta = mcp.responde(DADOS, pedido)
         if resposta is None:
             return self.responde(202)
         self.responde(200, json.dumps(resposta, ensure_ascii=False).encode(), "application/json")
@@ -108,7 +123,8 @@ class Pagina(BaseHTTPRequestHandler):
         if not arquivo:
             return self.responde(404, b"Nada aqui.")
         try:
-            with open(os.path.join(WWW, arquivo), "rb") as f:
+            caminho_real = os.path.join(DADOS, arquivo[5:]) if arquivo.startswith("data/") else os.path.join(WWW, arquivo)
+            with open(caminho_real, "rb") as f:
                 self.responde(200, f.read(), TIPOS[arquivo.rsplit(".", 1)[1]])
         except OSError:
             self.responde(404, b"Nada aqui.")
@@ -135,7 +151,7 @@ class Pagina(BaseHTTPRequestHandler):
         dados = parse_qs(self.rfile.read(tamanho).decode("utf-8", "replace"))
         usuario, senha = dados.get("usuario", [""])[0], dados.get("senha", [""])[0]
         hash_ = usuarios().get(usuario)
-        if hash_ and senha and hmac.compare_digest(crypt.crypt(senha, hash_) or "", hash_):
+        if hash_ and senha and confere(senha, hash_):
             falhas.pop(ip, None)
             expira = str(int(time.time()) + DURA)
             return self.vai("/", self.cookie(f"{usuario}|{expira}|{assina(usuario, expira, hash_)}", DURA))

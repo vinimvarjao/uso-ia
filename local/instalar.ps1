@@ -43,7 +43,7 @@ if (-not $python) {
 }
 Write-Host "Python: $python"
 
-foreach ($par in @(@('claude', 'https://code.claude.com/docs/en/setup'), @('codex', 'https://developers.openai.com/codex/cli'))) {
+foreach ($par in @(@('claude', 'https://code.claude.com/docs/en/setup'), @('codex', 'https://developers.openai.com/codex/cli'), @('agy', 'https://antigravity.google/download/'))) {
     if (Get-Command $par[0] -ErrorAction SilentlyContinue) { Write-Host "$($par[0]): encontrado" }
     else { Write-Host "$($par[0]): não encontrado. Se você usa, veja $($par[1])" }
 }
@@ -66,4 +66,7 @@ Write-Host "O diagnóstico consulta o limite pelo claude e pelo codex e, se houv
 if (Confirma "Rodar o diagnóstico agora?") {
     & $python $servidor --diagnostico
 }
+Write-Host ""
+Write-Host "Para abrir o painel neste computador (pede usuário e senha na primeira vez):"
+Write-Host "  & `"$python`" `"$(Join-Path $aqui 'painel.py')`""
 exit 0
