@@ -1,6 +1,8 @@
 # uso-ia para Android
 
-Um app pequeno que abre **o seu** painel uso-ia no celular. Não há servidor do projeto, conta nem endereço embutido: na primeira vez você digita o endereço do painel que você mesmo hospeda.
+Um app para acompanhar **o seu** painel uso-ia no celular. Não há servidor do projeto, conta nem endereço embutido: na primeira vez você digita o endereço do painel que você mesmo hospeda e entra com a sua senha.
+
+A entrada e a tela **Agora** (limites e gráfico de ritmo) são nativas. **Gastos**, **Chats** e os detalhes e alertas do Agora ainda são as páginas do painel, abertas dentro do app.
 
 ## O que precisa existir antes
 
@@ -20,10 +22,10 @@ Na tela inicial, segure num espaço vazio, escolha **Widgets** e adicione **uso-
 
 - Usa o login feito no app. O login dura 30 dias; depois disso o widget pede para entrar de novo.
 - O Android atualiza a cada 30 minutos; abrir o app ou tocar em ⟳ atualiza na hora.
-- O painel precisa ser de uma versão que responda `/data/limites.json`.
+- O painel precisa ser de uma versão que responda `/data/limites.json` (widget) e `/data/app.json` (app).
 
 ## Compilar
 
-`./build.sh` gera `build/uso-ia.apk` (SDK com `build-tools/36.1.0` e `platforms/android-34`). A chave fica em `~/.usoia-keys/` (ou em `USOIA_KEYDIR`): `usoia-release.keystore`, apelido `usoia`, e `senha.txt`. Atualizações só instalam por cima se forem assinadas com a mesma chave.
+`./build.sh` roda os testes e gera `build/uso-ia.apk` (Gradle do projeto; SDK com `build-tools/36.1.0` e `platforms/android-35`). A chave fica em `~/.usoia-keys/` (ou em `USOIA_KEYDIR`): `usoia-release.keystore`, apelido `usoia`, e `senha.txt`. Atualizações só instalam por cima se forem assinadas com a mesma chave.
 
-Android 7 ou mais novo, com o **Android System WebView** (ou Chrome) na versão 92 ou mais nova. Com versão antiga o app avisa: o painel pode aparecer vazio.
+Android 7 ou mais novo. Para as telas que vêm do painel, o **Android System WebView** (ou Chrome) precisa ser 92 ou mais novo.

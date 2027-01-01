@@ -246,7 +246,7 @@ function painel(lista) {
   document.querySelectorAll('.embaixo').forEach(e => e.remove());
   const topo = p && `<div class="topo-cartao"><h2>${esc(p.plano)} <span class="fraco">· ${NOME_JANELA[kind]}</span></h2><button type="button" class="fechar" data-fechar aria-label="${tr('Fechar', 'Close')}">×</button></div>`;
   const html = p ? `<div class="cartao detalhe">${topo}${corpo(p, kind, abertas)}</div>` : '';
-  $('#lado').innerHTML = largo.matches ? html || geral(lista) : '';
+  $('#lado').innerHTML = largo.matches && html || geral(lista); // estreito: o detalhe vai embaixo do plano
   if (!largo.matches && p) document.querySelector(`.plano[data-plano="${CSS.escape(p.plano)}"]`).insertAdjacentHTML('beforeend', `<div class="embaixo">${html}</div>`);
 }
 

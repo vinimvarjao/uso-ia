@@ -115,10 +115,11 @@ class Pagina(BaseHTTPRequestHandler):
         logado = sessao_vale(self.headers.get("Cookie"))
         if caminho == "/login" and logado:
             return self.vai("/")
-        if caminho == "/data/limites.json":  # montado na hora, para o widget do Android
+        if caminho in ("/data/limites.json", "/data/app.json"):  # montados na hora, para o widget e o app Android
             if not logado:
                 return self.responde(401)
-            return self.responde(200, json.dumps(limites_widget.junta(DADOS), ensure_ascii=False).encode(), TIPOS["json"])
+            dados = limites_widget.junta(DADOS, ritmo=caminho == "/data/app.json")
+            return self.responde(200, json.dumps(dados, ensure_ascii=False).encode(), TIPOS["json"])
         arquivo = ABERTOS.get(caminho)
         if not arquivo and caminho in FECHADOS:
             if not logado:

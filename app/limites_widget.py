@@ -1,7 +1,7 @@
 """Só os limites de cada plano, em poucos bytes, para o widget do Android (os arquivos do painel passam de 1 MB)."""
-import json, os, re
+import datetime, json, os, re
 
-def junta(pasta):
+def junta(pasta, ritmo=False):
     arquivos = []
     for nome in ("agentes.json", "pc.json", "leituras_pc.json"):
         try:
@@ -28,4 +28,30 @@ def junta(pasta):
         janelas = {w["kind"]: {"usado": w.get("usedPercent") or 0, "renova": w.get("resetsAt")}
                    for w in lidos[plano]["windows"] if w.get("kind") in ("five_hour", "seven_day")}
         planos.append({"plano": plano, "lido": lidos[plano].get("at"), **janelas})
+    if ritmo:  # para o gráfico do app: as leituras guardadas de cada janela em curso
+        try:
+            with open(os.path.join(pasta, "historico.json"), encoding="utf-8") as f:
+                historico = json.load(f)
+        except (OSError, ValueError):
+            historico = []
+        for p in planos:
+            for kind in ("five_hour", "seven_day"):
+                if kind in p and p[kind]["renova"]:
+                    p[kind]["pontos"] = pontos(historico, p["plano"], kind, p[kind]["renova"], nomes, sem_origem)
     return {"planos": planos}
+
+def instante(iso):
+    return int(datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp())
+
+def pontos(historico, plano, kind, renova, nomes, sem_origem):
+    """[[segundos, % usado]], só quando o número sobe: é o que o gráfico precisa."""
+    fim, saida = instante(renova), []
+    leituras = []
+    for h in historico:
+        dono = sem_origem(h.get("conta"))
+        if h.get("janela") == kind and (dono if dono in nomes else "Outros") == plano and abs(instante(h["renova"]) - fim) < 3600:
+            leituras.append((instante(h["at"]), h["usado"]))
+    for at, usado in sorted(leituras):
+        if not saida or usado > saida[-1][1]:
+            saida.append([at, usado])
+    return saida

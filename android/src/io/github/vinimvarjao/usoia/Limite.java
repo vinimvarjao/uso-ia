@@ -8,6 +8,8 @@ final class Limite {
     final int usado, nivel;
     /** Quando renova, em ms; 0 se a janela não começou ou já renovou depois da leitura. */
     final long renova;
+    /** Quando o limite acaba se o ritmo médio continuar, em ms; 0 se chega até a renovação. */
+    final long acaba;
 
     Limite(int lido, long fim, long duracao, long agora) {
         boolean venceu = fim > 0 && fim <= agora;
@@ -15,7 +17,8 @@ final class Limite {
         renova = venceu ? 0 : fim;
         double passou = renova == 0 ? 0 : Math.min(1, Math.max(0, 1 - (double) (renova - agora) / duracao));
         // acaba antes de renovar se o ritmo médio da janela continuar (mesma conta do www/app.js)
-        boolean acaba = passou > .1 && usado > 20 && usado / 100.0 > passou;
-        nivel = usado >= 100 ? ALERTA : acaba || usado >= 90 ? ATENCAO : NORMAL;
+        boolean cedo = passou > .1 && usado > 20 && usado < 100 && usado / 100.0 > passou;
+        acaba = cedo ? renova - duracao + (long) (passou * duracao * 100 / usado) : 0;
+        nivel = usado >= 100 ? ALERTA : cedo || usado >= 90 ? ATENCAO : NORMAL;
     }
 }
