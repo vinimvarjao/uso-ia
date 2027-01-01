@@ -20,6 +20,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.StringJoiner;
 import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -113,12 +114,14 @@ public class WidgetLimites extends AppWidgetProvider {
                 // a hora do topo é a da consulta; leitura velha do plano aparece ao lado do nome
                 long lido = instante(p.optString("lido"));
                 linha.setTextViewText(R.id.nome, p.getString("plano"));
-                if (lido > 0 && agora - lido > 3 * 3600_000L) {
-                    linha.setTextViewText(R.id.lido, "lido " + quando(lido, agora));
-                    linha.setViewVisibility(R.id.lido, View.VISIBLE);
+                StringJoiner detalhe = new StringJoiner(" · ");
+                janela(linha, p.optJSONObject("five_hour"), Limite.CINCO_HORAS, agora, R.id.curto, "5h renova ", detalhe);
+                janela(linha, p.optJSONObject("seven_day"), Limite.SEMANA, agora, R.id.semana, "renova ", detalhe);
+                if (lido > 0 && agora - lido > 3 * 3600_000L) detalhe.add("lido " + quando(lido, agora));
+                if (detalhe.length() > 0) {
+                    linha.setTextViewText(R.id.detalhe, detalhe.toString());
+                    linha.setViewVisibility(R.id.detalhe, View.VISIBLE);
                 }
-                janela(linha, p.optJSONObject("five_hour"), Limite.CINCO_HORAS, agora, R.id.curto, R.id.curto_renova);
-                janela(linha, p.optJSONObject("seven_day"), Limite.SEMANA, agora, R.id.semana, R.id.semana_renova);
                 tela.addView(R.id.planos, linha);
             }
         } catch (JSONException corrompido) {
@@ -131,8 +134,9 @@ public class WidgetLimites extends AppWidgetProvider {
         return tela;
     }
 
-    /** Só o número; a hora da renovação aparece quando já se gastou metade ou o limite preocupa. */
-    private static void janela(RemoteViews linha, JSONObject w, long duracao, long agora, int numero, int renova) {
+    /** O número na coluna; a renovação vai sob o nome quando já se gastou metade ou o limite preocupa. */
+    private static void janela(RemoteViews linha, JSONObject w, long duracao, long agora, int numero,
+                               String rotulo, StringJoiner detalhe) {
         if (w == null) {
             linha.setTextViewText(numero, "–");
             return;
@@ -140,10 +144,7 @@ public class WidgetLimites extends AppWidgetProvider {
         Limite l = new Limite(w.optInt("usado"), instante(w.optString("renova")), duracao, agora);
         linha.setTextViewText(numero, (100 - l.usado) + "%");
         linha.setTextColor(numero, CORES[l.nivel]);
-        if (l.renova > 0 && (l.usado >= 50 || l.nivel != Limite.NORMAL)) {
-            linha.setTextViewText(renova, quando(l.renova, agora));
-            linha.setViewVisibility(renova, View.VISIBLE);
-        }
+        if (l.renova > 0 && (l.usado >= 50 || l.nivel != Limite.NORMAL)) detalhe.add(rotulo + quando(l.renova, agora));
     }
 
     /** "2027-01-02T08:00:00.000Z" ou "...+00:00" em ms; 0 se não houver. Os painéis mandam sempre em UTC. */
