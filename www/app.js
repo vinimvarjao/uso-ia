@@ -214,7 +214,8 @@ function geral(lista) {
   const L = 100, caminho = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${(x * L).toFixed(2)} ${(100 - y).toFixed(2)}`).join('');
   // Os rótulos não se sobrepõem: quem está perto de outro sobe.
   const rotulos = series.map(s => { const [x, y] = s.pts.at(-1); return {s, x, y, topo: 100 - y}; }).sort((a, b) => b.topo - a.topo);
-  rotulos.forEach((r, i) => { for (const o of rotulos.slice(0, i)) if (Math.abs(o.x - r.x) < .3 && Math.abs(o.topo - r.topo) < 5) r.topo = o.topo - 5; });
+  const estreito = matchMedia('(max-width:40rem)').matches; // tela pequena: cada rótulo ocupa quase a largura toda
+  rotulos.forEach((r, i) => { for (const o of rotulos.slice(0, i)) if (Math.abs(o.x - r.x) < (estreito ? .7 : .3) && Math.abs(o.topo - r.topo) < 6) r.topo = o.topo - 6; });
   const tipos = [['todos', tr('Todos', 'All')], ['five_hour', tr('5 horas', '5 hours')], ['seven_day', tr('Semana', 'Week')]];
   return `<div class="cartao geral"><div class="geral-topo"><div><h2>${tr('Ritmo de cada limite', 'Pace of each limit')}</h2><p class="fraco">${tr('Tracejado: se o ritmo médio da janela continuar. Clique em um limite.', "Dashed: if the window's average pace continues. Click a limit.")}</p></div>
     <div class="seg" role="group" aria-label="${tr('Tipo de limite', 'Limit type')}">${tipos.map(([v, n]) => `<button type="button" data-tipo="${v}" aria-pressed="${v === visao.tipo}">${n}</button>`).join('')}</div></div>
@@ -232,8 +233,8 @@ function janela(j, nome) {
   const falta = j.fim - Date.now(), chave = j.plano + '|' + j.kind;
   const renova = j.parada ? tr('começa no próximo uso', 'starts on next use') : j.venceu ? tr('já renovou', 'already reset') : falta < 36e5 ? `${tr('renova em', 'resets in')} ${Math.max(1, Math.round(falta / 6e4))} min` : `${tr('renova', 'resets')} ${momento(j.fim)}`;
   const aviso = j.usado >= 100 ? tr('Limite atingido', 'Limit reached') : j.acaba ? `${tr('Acaba', 'Runs out')} ${momento(j.acaba)}` : '';
-  return `<button type="button" class="janela abre" data-limite="${esc(chave)}" aria-expanded="${visao.aberto === chave}"><span class="valor"><span>${nome}</span><strong class="${j.nivel}">${Math.max(0, 100 - j.usado)}% ${tr('livre', 'free')}</strong></span>
-    <span class="trilho" role="img" aria-label="${j.usado}% ${tr('usado', 'used')}, ${Math.round(j.passou * 100)}% ${tr('do período passou', 'of the period passed')}"><i class="${j.nivel}" style="width:${Math.min(100, j.usado)}%"></i>${j.venceu || j.parada ? '' : `<b style="left:${j.passou * 100}%"></b>`}</span>
+  return `<button type="button" class="janela abre" data-limite="${esc(chave)}" aria-expanded="${visao.aberto === chave}"><span class="valor"><span>${nome}</span><strong class="${j.nivel}">${Math.max(0, 100 - j.usado)}% <small>${tr('livre', 'free')}</small></strong></span>
+    <span class="trilho" role="img" aria-label="${Math.max(0, 100 - j.usado)}% ${tr('livre', 'free')}, ${Math.round((1 - j.passou) * 100)}% ${tr('do período falta', 'of the period left')}"><i class="${j.nivel}" style="width:${Math.max(0, 100 - j.usado)}%"></i>${j.venceu || j.parada ? '' : `<b style="left:${(1 - j.passou) * 100}%"></b>`}</span>
     <span class="linha-renova">${renova}</span>${aviso ? `<span class="aviso-ritmo ${j.nivel}">${aviso}</span>` : ''}</button>`;
 }
 

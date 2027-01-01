@@ -29,7 +29,7 @@ import org.json.JSONObject;
 /** Widget com o que sobra de cada plano. Usa o endereço e o login do próprio app. */
 public class WidgetLimites extends AppWidgetProvider {
     private static final Locale BR = new Locale("pt", "BR");
-    private static final int[] CORES = {Color.rgb(232, 238, 242), Color.rgb(242, 169, 59), Color.rgb(240, 101, 91)};
+    private static final int[] CORES = {Color.rgb(244, 244, 245), Color.rgb(240, 169, 74), Color.rgb(255, 123, 114)};
 
     /** Pede uma atualização dos widgets que houver na tela. */
     static void pede(Context c) {

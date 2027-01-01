@@ -10,6 +10,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,15 +47,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        enableEdgeToEdge(SystemBarStyle.auto(0, 0), SystemBarStyle.auto(0, 0))
         endereco = guarda.getString("endereco", null)
         corpo = guarda.getString("app", null)
         consultado = guarda.getLong("consultado", 0)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                background = Fundo, surface = Fundo, onBackground = Texto, onSurface = Texto,
-                primary = Nivel, onPrimary = Fundo, secondaryContainer = Trilho,
-                onSecondaryContainer = Texto, surfaceContainer = Cartao
+            Tema.escuro = isSystemInDarkTheme()
+            val base = if (Tema.escuro) darkColorScheme() else lightColorScheme()
+            MaterialTheme(colorScheme = base.copy(
+                background = Fundo, surface = Fundo, onBackground = Texto, onSurface = Texto, onSurfaceVariant = Fraco,
+                primary = Azul, onPrimary = androidx.compose.ui.graphics.Color.White, secondaryContainer = Suave,
+                onSecondaryContainer = Texto, surfaceContainer = Cartao, outline = Linha, outlineVariant = Linha
             )) {
                 Surface(Modifier.fillMaxSize(), color = Fundo) {
                     val atual = endereco
@@ -128,7 +133,7 @@ class MainActivity : ComponentActivity() {
     private fun Formulario(titulo: String, sobre: String, conteudo: @Composable ColumnScope.() -> Unit) =
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-            Text(titulo, fontSize = 32.sp, fontFamily = Condensada)
+            Text(titulo, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(sobre, color = Fraco, fontSize = 14.sp)
             conteudo()
         }
@@ -151,7 +156,7 @@ class MainActivity : ComponentActivity() {
             OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Endereço") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { abrir() }))
-            Button(::abrir, Modifier.fillMaxWidth()) { Text("Continuar") }
+            Button(::abrir, Modifier.fillMaxWidth(), shape = RoundedCornerShape(6.dp)) { Text("Continuar") }
             if (erro.isNotEmpty()) Text(erro, color = Atencao, fontSize = 14.sp)
         }
     }
@@ -187,7 +192,7 @@ class MainActivity : ComponentActivity() {
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { enviar() }))
-            Button(::enviar, Modifier.fillMaxWidth(), enabled = !indo) { Text(if (indo) "Entrando…" else "Entrar") }
+            Button(::enviar, Modifier.fillMaxWidth(), enabled = !indo, shape = RoundedCornerShape(6.dp)) { Text(if (indo) "Entrando…" else "Entrar") }
             if (erro.isNotEmpty()) Text(erro, color = Atencao, fontSize = 14.sp)
             TextButton(::trocaEndereco) { Text("Trocar endereço") }
         }
@@ -204,7 +209,7 @@ class MainActivity : ComponentActivity() {
             topBar = {
                 TopAppBar(title = {
                     Column {
-                        Text("uso-ia", fontSize = 22.sp, fontFamily = Condensada)
+                        Text("uso-ia", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         if (aba == "agora" && !noSite && consultado > 0)
                             Text("Atualizado ${quando(consultado, System.currentTimeMillis())}", color = Fraco, fontSize = 12.sp)
                     }
@@ -217,12 +222,12 @@ class MainActivity : ComponentActivity() {
                 }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Fundo))
             },
             bottomBar = {
-                NavigationBar(containerColor = Cartao) {
+                Column { HorizontalDivider(color = Linha); NavigationBar(containerColor = Cartao) {
                     listOf(Triple("agora", "Agora", R.drawable.aba_agora), Triple("gastos", "Gastos", R.drawable.aba_gastos),
                         Triple("chats", "Chats", R.drawable.aba_chats)).forEach { (id, nome, icone) ->
                         NavigationBarItem(aba == id, { aba = id; noSite = false }, { Icon(painterResource(icone), null) }, label = { Text(nome) })
                     }
-                }
+                } }
             }
         ) { margem ->
             Box(Modifier.fillMaxSize().padding(margem)) {

@@ -22,29 +22,29 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.DeviceFontFamilyName
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Fundo = Color(0xFF111A22)
-val Cartao = Color(0xFF1A2631)
-val Trilho = Color(0xFF2A3947)
-val Texto = Color(0xFFE8EEF2)
-val Fraco = Color(0xFF93A4B3)
-val Nivel = Color(0xFF6FA8CC)
-val Atencao = Color(0xFFF2A93B)
-val Alerta = Color(0xFFF0655B)
-private val CoresDePlano = listOf(Nivel, Color(0xFFE3C78A), Color(0xFFB9A6E8), Color(0xFFE89AB0), Color(0xFF9CC9A0))
-
-/** Títulos e números: a condensada do próprio Android, sem arquivo de fonte no APK. */
-val Condensada = FontFamily(Font(DeviceFontFamilyName("sans-serif-condensed"), FontWeight.Medium))
+/** Cores de github.com/yasirnoori/unslop-dashboard (MIT); o escuro é a mesma regra invertida. */
+object Tema { var escuro by mutableStateOf(true) }
+private fun cor(claro: Long, escuro: Long) = Color(if (Tema.escuro) escuro else claro)
+val Fundo get() = cor(0xFFFFFFFF, 0xFF111113)
+val Cartao get() = cor(0xFFFFFFFF, 0xFF18191C)
+val Linha get() = cor(0xFFE5E7EB, 0xFF2B2C31)
+val Suave get() = cor(0xFFF5F5F7, 0xFF202126)
+val Trilho get() = cor(0xFFF2F4F7, 0xFF26272D)
+val Texto get() = cor(0xFF111111, 0xFFF4F4F5)
+val Fraco get() = cor(0xFF5E5E60, 0xFFA1A1A8)
+val Azul get() = cor(0xFF194AFB, 0xFF5D78F8)
+val Atencao get() = cor(0xFFA15600, 0xFFF0A94A)
+val Alerta get() = cor(0xFFC4262E, 0xFFFF7B72)
+private val AtencaoFundo get() = cor(0xFFFEF3C7, 0xFF3A2A10)
+private val AlertaFundo get() = cor(0xFFFFE9EA, 0xFF3D1A1C)
+private val CoresDePlano get() = listOf(Azul, Color(0xFFFE6E15), Color(0xFF7C3AED), Color(0xFF16A34A), Color(0xFF9CA3AF))
 
 private fun corDe(nivel: Int, normal: Color = Texto) = when (nivel) {
     Limite.ALERTA -> Alerta
@@ -63,81 +63,90 @@ internal fun Agora(planos: List<Plano>, consultado: Long, aviso: String?, detalh
         if (aviso != null) Text(aviso, color = Atencao, fontSize = 14.sp)
         if (consultado == 0L) Text("Carregando…", color = Fraco, fontSize = 14.sp)
         else {
-            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(topo.titulo, color = corDe(topo.nivel), fontSize = 32.sp, lineHeight = 36.sp, fontFamily = Condensada)
+            Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (topo.nivel != Limite.NORMAL) Selo(if (topo.nivel == Limite.ALERTA) "Esgotado" else "Atenção", topo.nivel)
+                Text(topo.titulo, color = Texto, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
                 topo.linhas.forEach { Text(it, color = Fraco, fontSize = 14.sp, lineHeight = 20.sp) }
             }
-            Text("O nível é o que sobra. O traço é o tempo que falta.", Modifier.padding(top = 12.dp), color = Fraco, fontSize = 13.sp)
+            Text("Livre em cada limite. O traço é o tempo que falta.", color = Fraco, fontSize = 12.sp)
             planos.chunked(2).forEach { par ->
-                // Se um nome quebrar, o vizinho reserva as duas linhas: os medidores ficam alinhados.
+                // Se um nome quebrar, o vizinho reserva as duas linhas: os números ficam alinhados.
                 var linhas by remember(par.map { it.nome }) { mutableIntStateOf(1) }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    par.forEach { Conta(it, agora, Modifier.weight(1f), linhas) { n -> linhas = maxOf(linhas, n) } }
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    par.forEach { Conta(it, agora, Modifier.weight(1f).fillMaxHeight(), linhas) { n -> linhas = maxOf(linhas, n) } }
                     if (par.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             Grafico(planos, agora)
-            TextButton(onClick = detalhes, Modifier.align(Alignment.CenterHorizontally)) { Text("Ver detalhes e alertas") }
+            TextButton(onClick = detalhes, Modifier.align(Alignment.CenterHorizontally)) { Text("Ver detalhes e alertas", color = Texto) }
         }
     }
 }
 
 @Composable
-private fun Conta(p: Plano, agora: Long, modificador: Modifier, linhas: Int, mediu: (Int) -> Unit) =
-    Column(modificador, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(p.nome, color = Texto, fontSize = 17.sp, lineHeight = 20.sp, fontFamily = Condensada,
-            minLines = linhas, maxLines = 2, onTextLayout = { mediu(it.lineCount) })
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Medidor("5 horas", p.cinco, agora, Modifier.weight(1f))
-            Medidor("semana", p.semana, agora, Modifier.weight(1f))
-        }
-        if (p.lido > 0 && agora - p.lido > 3 * 3_600_000L)
-            Text("Lido ${quando(p.lido, agora)}", color = Atencao, fontSize = 12.sp)
-    }
+private fun Selo(texto: String, nivel: Int) = Text(
+    texto, Modifier.clip(RoundedCornerShape(4.dp)).background(if (nivel == Limite.ALERTA) AlertaFundo else AtencaoFundo)
+        .padding(horizontal = 6.dp, vertical = 2.dp),
+    color = corDe(nivel), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium
+)
 
-/** Nível = quanto sobra; o traço = quanto da janela ainda falta. Nível abaixo do traço é gasto adiantado. */
 @Composable
-private fun Medidor(nome: String, j: Janela?, agora: Long, modificador: Modifier) {
+private fun Caixa(modificador: Modifier = Modifier, conteudo: @Composable ColumnScope.() -> Unit) =
+    Column(modificador.fillMaxWidth().border(1.dp, Linha, RoundedCornerShape(16.dp)).background(Cartao, RoundedCornerShape(16.dp))
+        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = conteudo)
+
+@Composable
+private fun Conta(p: Plano, agora: Long, modificador: Modifier, linhas: Int, mediu: (Int) -> Unit) = Caixa(modificador) {
+    Text(p.nome, color = Texto, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
+        minLines = linhas, maxLines = 2, onTextLayout = { mediu(it.lineCount) })
+    Medida("5 horas", p.cinco, agora)
+    HorizontalDivider(color = Linha)
+    Medida("Semana", p.semana, agora)
+    if (p.lido > 0 && agora - p.lido > 3 * 3_600_000L) Selo("Lido ${quando(p.lido, agora)}", Limite.ATENCAO)
+}
+
+/** Barra = quanto sobra; marcador = quanto da janela ainda falta. */
+@Composable
+private fun Medida(nome: String, j: Janela?, agora: Long) {
     val l = j?.limite
     val falta = if (l == null || l.renova == 0L) null else ((l.renova - agora).toFloat() / j.duracao).coerceIn(0f, 1f)
     val descricao = if (l == null) "$nome: sem leitura" else "$nome: ${100 - l.usado}% livre" +
         (falta?.let { ", falta ${Math.round(it * 100)}% do tempo" } ?: "")
-    Column(modificador.semantics(mergeDescendants = true) { contentDescription = descricao }) {
-        Canvas(Modifier.fillMaxWidth().height(80.dp)) {
-            val canto = CornerRadius(10.dp.toPx())
-            val forma = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, canto)) }
-            clipPath(forma) {
-                drawRect(Cartao)
-                if (l != null) {
-                    val alto = size.height * (100 - l.usado) / 100f
-                    drawRect(corDe(l.nivel, Nivel), Offset(0f, size.height - alto), Size(size.width, alto))
-                }
-            }
+    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = descricao },
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(nome, color = Fraco, fontSize = 14.sp)
+        Text(if (l == null) "–" else "${100 - l.usado}%", color = corDe(l?.nivel ?: Limite.NORMAL),
+            fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        val fundo = Trilho
+        val tinta = corDe(l?.nivel ?: Limite.NORMAL, Azul)
+        val contorno = Texto
+        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            val alto = 12.dp.toPx()
+            val topo = (size.height - alto) / 2
+            val canto = CornerRadius(4.dp.toPx())
+            drawRoundRect(fundo, Offset(0f, topo), Size(size.width, alto), canto)
+            if (l != null) drawRoundRect(tinta, Offset(0f, topo), Size(size.width * (100 - l.usado) / 100f, alto), canto)
             if (falta != null) {
-                val y = (size.height * (1 - falta)).coerceIn(1.dp.toPx(), size.height - 1.dp.toPx())
-                // Contorno escuro para o traço aparecer sobre o nível e sobre o vazio.
-                drawLine(Fundo, Offset(-4.dp.toPx(), y), Offset(size.width + 4.dp.toPx(), y), 5.dp.toPx())
-                drawLine(Texto, Offset(-4.dp.toPx(), y), Offset(size.width + 4.dp.toPx(), y), 2.dp.toPx())
+                val x = (size.width * falta).coerceIn(3.dp.toPx(), size.width - 3.dp.toPx())
+                drawRoundRect(contorno, Offset(x - 3.dp.toPx(), 0f), Size(6.dp.toPx(), size.height), CornerRadius(3.dp.toPx()))
+                drawRoundRect(Color.White, Offset(x - 2.dp.toPx(), 1.dp.toPx()), Size(4.dp.toPx(), size.height - 2.dp.toPx()), CornerRadius(2.dp.toPx()))
             }
         }
-        Text(if (l == null) "–" else "${100 - l.usado}%", Modifier.padding(top = 6.dp), color = corDe(l?.nivel ?: Limite.NORMAL),
-            fontSize = 30.sp, lineHeight = 32.sp, fontFamily = Condensada, maxLines = 1, softWrap = false)
-        Text(nome, color = Fraco, fontSize = 13.sp)
         if (l != null && l.renova > 0 && (l.usado >= 50 || l.nivel != Limite.NORMAL))
-            Text("↻ ${quando(l.renova, agora)}", color = Fraco, fontSize = 12.sp, maxLines = 1)
+            Text("Renova ${quando(l.renova, agora)}", color = Fraco, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 
 /** Quanto foi usado ao longo de cada janela; tracejado, para onde vai se o ritmo continuar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Grafico(planos: List<Plano>, agora: Long) = Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun Grafico(planos: List<Plano>, agora: Long) = Caixa {
     var semana by rememberSaveable { mutableStateOf(true) }
     var escolhido by rememberSaveable { mutableStateOf<String?>(null) }
-    Text("Ritmo de cada limite", color = Texto, fontSize = 22.sp, fontFamily = Condensada)
+    Text("Ritmo de cada limite", color = Texto, fontSize = 17.sp, fontWeight = FontWeight.Medium)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         listOf(false to "5 horas", true to "Semana").forEachIndexed { i, (v, nome) ->
-            SegmentedButton(semana == v, { semana = v }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(nome) }
+            SegmentedButton(semana == v, { semana = v }, SegmentedButtonDefaults.itemShape(i, 2, RoundedCornerShape(6.dp))) { Text(nome) }
         }
     }
     val series = planos.mapIndexedNotNull { i, p ->
@@ -146,7 +155,7 @@ private fun Grafico(planos: List<Plano>, agora: Long) = Column(Modifier.padding(
     }
     if (series.isEmpty()) {
         Text("Nenhuma janela em andamento.", color = Fraco, fontSize = 14.sp)
-        return@Column
+        return@Caixa
     }
     Row(Modifier.height(190.dp)) {
         Column(Modifier.fillMaxHeight().padding(end = 8.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {

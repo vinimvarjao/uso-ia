@@ -1,6 +1,7 @@
 <resources>
+    <style name="Tema" parent="android:Theme.DeviceDefault.NoActionBar" />
     <style name="Fraco">
-        <item name="android:textColor">#93A4B3</item>
+        <item name="android:textColor">#A1A1A8</item>
         <item name="android:textSize">11sp</item>
         <item name="android:maxLines">1</item>
     </style>
