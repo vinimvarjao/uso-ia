@@ -16,7 +16,7 @@ O painel mostra nomes de pastas, de agentes e títulos de conversas. Mantenha a 
 
 ## Widget
 
-Na tela inicial, segure num espaço vazio, escolha **Widgets** e adicione **uso-ia > Limites**. Mostra o que sobra das 5 horas e da semana de cada plano e quando renova.
+Na tela inicial, segure num espaço vazio, escolha **Widgets** e adicione **uso-ia > Limites**. Mostra quanto está livre nas 5 horas e na semana de cada plano. A hora da renovação aparece quando já se usou metade ou o limite preocupa.
 
 - Usa o login feito no app. O login dura 30 dias; depois disso o widget pede para entrar de novo.
 - O Android atualiza a cada 30 minutos; abrir o app ou tocar em ⟳ atualiza na hora.

@@ -101,7 +101,7 @@ public class WidgetLimites extends AppWidgetProvider {
     static RemoteViews tela(Context c, int[] ids, SharedPreferences guarda, String aviso) {
         long agora = System.currentTimeMillis(), lidoEm = guarda.getLong("lidoEm", 0);
         RemoteViews tela = new RemoteViews(c.getPackageName(), R.layout.widget);
-        tela.setTextViewText(R.id.hora, (lidoEm == 0 ? "" : quando(lidoEm, agora) + "  ") + "⟳");
+        tela.setTextViewText(R.id.hora, "Livre · " + (lidoEm == 0 ? "" : quando(lidoEm, agora) + " ") + "⟳");
         tela.setTextViewText(R.id.aviso, aviso == null ? "" : aviso);
         tela.setViewVisibility(R.id.aviso, aviso == null ? View.GONE : View.VISIBLE);
         tela.removeAllViews(R.id.planos);
@@ -112,10 +112,13 @@ public class WidgetLimites extends AppWidgetProvider {
                 RemoteViews linha = new RemoteViews(c.getPackageName(), R.layout.widget_plano);
                 // a hora do topo é a da consulta; leitura velha do plano aparece ao lado do nome
                 long lido = instante(p.optString("lido"));
-                linha.setTextViewText(R.id.nome, p.getString("plano")
-                        + (lido > 0 && agora - lido > 3 * 3600_000L ? " · lido " + quando(lido, agora) : ""));
-                janela(linha, p.optJSONObject("five_hour"), Limite.CINCO_HORAS, "5h", agora, R.id.curto, R.id.curto_barra, R.id.curto_renova);
-                janela(linha, p.optJSONObject("seven_day"), Limite.SEMANA, "sem", agora, R.id.semana, R.id.semana_barra, R.id.semana_renova);
+                linha.setTextViewText(R.id.nome, p.getString("plano"));
+                if (lido > 0 && agora - lido > 3 * 3600_000L) {
+                    linha.setTextViewText(R.id.lido, "lido " + quando(lido, agora));
+                    linha.setViewVisibility(R.id.lido, View.VISIBLE);
+                }
+                janela(linha, p.optJSONObject("five_hour"), Limite.CINCO_HORAS, agora, R.id.curto, R.id.curto_renova);
+                janela(linha, p.optJSONObject("seven_day"), Limite.SEMANA, agora, R.id.semana, R.id.semana_renova);
                 tela.addView(R.id.planos, linha);
             }
         } catch (JSONException corrompido) {
@@ -128,19 +131,19 @@ public class WidgetLimites extends AppWidgetProvider {
         return tela;
     }
 
-    private static void janela(RemoteViews linha, JSONObject w, long duracao, String rotulo, long agora,
-                               int texto, int barra, int renova) {
+    /** Só o número; a hora da renovação aparece quando já se gastou metade ou o limite preocupa. */
+    private static void janela(RemoteViews linha, JSONObject w, long duracao, long agora, int numero, int renova) {
         if (w == null) {
-            linha.setTextViewText(texto, rotulo + " –");
-            linha.setProgressBar(barra, 100, 0, false);
-            linha.setTextViewText(renova, "sem leitura");
+            linha.setTextViewText(numero, "–");
             return;
         }
         Limite l = new Limite(w.optInt("usado"), instante(w.optString("renova")), duracao, agora);
-        linha.setTextViewText(texto, rotulo + " " + (100 - l.usado) + "% livre");
-        linha.setTextColor(texto, CORES[l.nivel]);
-        linha.setProgressBar(barra, 100, l.usado, false);
-        linha.setTextViewText(renova, l.renova == 0 ? "não começou" : "renova " + quando(l.renova, agora));
+        linha.setTextViewText(numero, (100 - l.usado) + "%");
+        linha.setTextColor(numero, CORES[l.nivel]);
+        if (l.renova > 0 && (l.usado >= 50 || l.nivel != Limite.NORMAL)) {
+            linha.setTextViewText(renova, quando(l.renova, agora));
+            linha.setViewVisibility(renova, View.VISIBLE);
+        }
     }
 
     /** "2027-01-02T08:00:00.000Z" ou "...+00:00" em ms; 0 se não houver. Os painéis mandam sempre em UTC. */
