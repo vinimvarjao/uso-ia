@@ -12,7 +12,7 @@ import android.webkit.WebViewClient
 
 /** As telas que ainda são do site. O cabeçalho dele sai: a navegação é a do app. */
 fun painelWeb(context: Context, endereco: String, falhou: (String) -> Unit) = WebView(context).apply {
-    setBackgroundColor(0xFF141416.toInt())
+    setBackgroundColor(0xFF111A22.toInt())
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
     settings.allowFileAccess = false

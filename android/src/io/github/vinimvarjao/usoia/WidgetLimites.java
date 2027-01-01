@@ -29,7 +29,7 @@ import org.json.JSONObject;
 /** Widget com o que sobra de cada plano. Usa o endereço e o login do próprio app. */
 public class WidgetLimites extends AppWidgetProvider {
     private static final Locale BR = new Locale("pt", "BR");
-    private static final int[] CORES = {Color.WHITE, Color.rgb(255, 176, 74), Color.rgb(255, 123, 114)};
+    private static final int[] CORES = {Color.rgb(232, 238, 242), Color.rgb(242, 169, 59), Color.rgb(240, 101, 91)};
 
     /** Pede uma atualização dos widgets que houver na tela. */
     static void pede(Context c) {
@@ -102,7 +102,7 @@ public class WidgetLimites extends AppWidgetProvider {
     static RemoteViews tela(Context c, int[] ids, SharedPreferences guarda, String aviso) {
         long agora = System.currentTimeMillis(), lidoEm = guarda.getLong("lidoEm", 0);
         RemoteViews tela = new RemoteViews(c.getPackageName(), R.layout.widget);
-        tela.setTextViewText(R.id.hora, "Livre · " + (lidoEm == 0 ? "" : quando(lidoEm, agora) + " ") + "⟳");
+        tela.setTextViewText(R.id.hora, (lidoEm == 0 ? "Livre " : "Livre às " + quando(lidoEm, agora) + " ") + "⟳");
         tela.setTextViewText(R.id.aviso, aviso == null ? "" : aviso);
         tela.setViewVisibility(R.id.aviso, aviso == null ? View.GONE : View.VISIBLE);
         tela.removeAllViews(R.id.planos);

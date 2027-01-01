@@ -20,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -52,7 +51,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 background = Fundo, surface = Fundo, onBackground = Texto, onSurface = Texto,
-                primary = androidx.compose.ui.graphics.Color(0xFF5EEAD4), onPrimary = Fundo, secondaryContainer = Trilho,
+                primary = Nivel, onPrimary = Fundo, secondaryContainer = Trilho,
                 onSecondaryContainer = Texto, surfaceContainer = Cartao
             )) {
                 Surface(Modifier.fillMaxSize(), color = Fundo) {
@@ -129,7 +128,7 @@ class MainActivity : ComponentActivity() {
     private fun Formulario(titulo: String, sobre: String, conteudo: @Composable ColumnScope.() -> Unit) =
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-            Text(titulo, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+            Text(titulo, fontSize = 32.sp, fontFamily = Condensada)
             Text(sobre, color = Fraco, fontSize = 14.sp)
             conteudo()
         }
@@ -205,7 +204,7 @@ class MainActivity : ComponentActivity() {
             topBar = {
                 TopAppBar(title = {
                     Column {
-                        Text("uso-ia", fontSize = 18.sp)
+                        Text("uso-ia", fontSize = 22.sp, fontFamily = Condensada)
                         if (aba == "agora" && !noSite && consultado > 0)
                             Text("Atualizado ${quando(consultado, System.currentTimeMillis())}", color = Fraco, fontSize = 12.sp)
                     }
