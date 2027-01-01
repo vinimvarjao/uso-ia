@@ -110,7 +110,8 @@ public class MainActivity extends Activity {
                 erro.setText("Digite um endereço https sem pasta no fim, como uso.seudominio.com");
                 return;
             }
-            getPreferences(MODE_PRIVATE).edit().putString("endereco", endereco).apply();
+            // outro painel: o que o widget guardou do anterior sai
+            getPreferences(MODE_PRIVATE).edit().putString("endereco", endereco).remove("limites").remove("lidoEm").apply();
             abre(endereco, null);
         };
         campo.setOnEditorActionListener((v, acao, evento) -> {
@@ -210,6 +211,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         CookieManager.getInstance().flush(); // mantém o login se o sistema encerrar o app
+        WidgetLimites.pede(this); // acabou de entrar ou de olhar o painel
     }
 
     @Override

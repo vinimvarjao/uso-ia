@@ -8,7 +8,7 @@ from http.cookies import SimpleCookie
 from urllib.parse import parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import mcp
+import mcp, limites_widget
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 WWW = os.environ.get("WWW", "/srv/www")
@@ -115,6 +115,10 @@ class Pagina(BaseHTTPRequestHandler):
         logado = sessao_vale(self.headers.get("Cookie"))
         if caminho == "/login" and logado:
             return self.vai("/")
+        if caminho == "/data/limites.json":  # montado na hora, para o widget do Android
+            if not logado:
+                return self.responde(401)
+            return self.responde(200, json.dumps(limites_widget.junta(DADOS), ensure_ascii=False).encode(), TIPOS["json"])
         arquivo = ABERTOS.get(caminho)
         if not arquivo and caminho in FECHADOS:
             if not logado:
