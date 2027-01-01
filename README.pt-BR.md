@@ -44,7 +44,7 @@ Python 3.10 ou mais novo, sem mais nada a instalar para o painel. Claude, ChatGP
 
 ## App para Android
 
-Para a versão de servidor: os seus limites numa tela nativa e num widget na tela inicial. É você quem compila: [android/README.md](android/README.md).
+Para a versão de servidor: os seus limites numa tela nativa e num widget na tela inicial. Baixe o APK na [última release](https://github.com/vinimvarjao/uso-ia/releases/latest) ou compile: [android/README.md](android/README.md).
 
 <p align="center">
   <img src="docs/img/app-now.png" alt="App para Android: percentual livre de cada limite, dois planos por linha (dados inventados)" width="260">

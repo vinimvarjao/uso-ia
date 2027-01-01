@@ -44,7 +44,7 @@ Python 3.10 or newer and nothing else to install for the dashboard. Claude, Chat
 
 ## Android app
 
-For the server version: your limits in a native screen and in a home screen widget. It is in Portuguese only, and you build it yourself: [android/README.md](android/README.md) (in Portuguese).
+For the server version: your limits in a native screen and in a home screen widget. It is in Portuguese only, Download the APK from the [latest release](https://github.com/vinimvarjao/uso-ia/releases/latest) or build it: [android/README.md](android/README.md) (in Portuguese).
 
 <p align="center">
   <img src="docs/img/app-now.png" alt="Android app: percentage left of each limit, two plans per row (made-up data)" width="260">

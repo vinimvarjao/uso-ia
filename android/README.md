@@ -24,6 +24,10 @@ A entrada e a tela **Agora** (limites e gráfico de ritmo) são nativas. **Gasto
 
 O painel mostra nomes de pastas, de agentes e títulos de conversas. Mantenha a senha (o painel não abre sem ela) e não abra porta no roteador. Para alcançar um painel de casa, uma rede privada com https, como o `tailscale serve`, evita publicá-lo na internet (ainda não testado com este app).
 
+## Instalar
+
+Baixe o APK na [última release](https://github.com/vinimvarjao/uso-ia/releases/latest) e abra no celular; o Android pede para permitir a instalação de fora da loja.
+
 ## Widget
 
 Na tela inicial, segure num espaço vazio, escolha **Widgets** e adicione **uso-ia > Limites**. Mostra quanto está livre nas 5 horas e na semana de cada plano. A hora da renovação aparece quando já se usou metade ou o limite preocupa.

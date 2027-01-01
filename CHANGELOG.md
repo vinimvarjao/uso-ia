@@ -2,6 +2,17 @@
 
 [Versão em português abaixo](#português).
 
+## 0.2.0 (2027-01-01)
+
+- Android app for the server version: native sign-in and Now screen (limits and pace chart), plus a home screen widget. Android 7 or newer, in Portuguese only. The APK is attached to the release.
+- Dashboard, sign-in page, MCP answers and terminal messages in English and Portuguese.
+- New look for the dashboard, light and dark. In each limit, the bar now shows what is left and the mark shows the time left.
+- The pace chart also appears on narrow screens.
+- Daily totals follow the calendar and keep the date they were collected.
+- The server answers `/data/limites.json` and `/data/app.json`, behind the login, for the app.
+
+Not tested yet: signing in on the app's native screen with a real panel account, Windows with real accounts, Gemini with a real account.
+
 ## 0.1.0 (2026-12-31)
 
 First tagged version.
@@ -14,6 +25,17 @@ First tagged version.
 Not tested: Windows with real accounts, Gemini with a real account. Interface in Portuguese only.
 
 ## Português
+
+### 0.2.0 (01/01/2027)
+
+- App para Android para a versão de servidor: entrada e tela Agora nativas (limites e gráfico de ritmo), mais um widget na tela inicial. Android 7 ou mais novo, só em português. O APK está anexado à release.
+- Painel, tela de entrada, respostas do MCP e mensagens do terminal em português e inglês.
+- Visual novo no painel, claro e escuro. Em cada limite, a barra agora mostra o que sobra e o traço, o tempo que falta.
+- O gráfico de ritmo também aparece em telas estreitas.
+- Os totais diários seguem o calendário e mantêm a data em que foram coletados.
+- O servidor responde `/data/limites.json` e `/data/app.json`, atrás do login, para o app.
+
+Ainda não testado: entrar pela tela nativa do app com uma conta real do painel, Windows com contas reais, Gemini com conta real.
 
 ### 0.1.0 (31/12/2026)
 
