@@ -42,6 +42,16 @@ python3 local/painel.py        # no Windows: py -3 local\painel.py
 
 Python 3.10 ou mais novo, sem mais nada a instalar para o painel. Claude, ChatGPT e Gemini precisam da ferramenta oficial de linha de comando logada; o GLM, da chave de API do seu plano.
 
+## App para Android
+
+Para a versão de servidor: os seus limites numa tela nativa e num widget na tela inicial. É você quem compila: [android/README.md](android/README.md).
+
+<p align="center">
+  <img src="docs/img/app-now.png" alt="App para Android: percentual livre de cada limite, dois planos por linha (dados inventados)" width="260">
+  <img src="docs/img/app-chart.png" alt="App para Android: gráfico com o ritmo de cada limite semanal (dados inventados)" width="260">
+  <img src="docs/img/app-widget.png" alt="Widget na tela inicial: percentual livre nas 5 horas e na semana de cada plano (dados inventados)" width="260">
+</p>
+
 ## O que cada plano mostra
 
 | Plano | Quanto resta e quando renova | Gasto por pasta e conversa | De onde vem |

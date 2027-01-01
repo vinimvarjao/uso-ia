@@ -42,6 +42,16 @@ python3 local/painel.py        # Windows: py -3 local\painel.py
 
 Python 3.10 or newer and nothing else to install for the dashboard. Claude, ChatGPT and Gemini need their official command-line tool, signed in; GLM needs your plan's API key.
 
+## Android app
+
+For the server version: your limits in a native screen and in a home screen widget. It is in Portuguese only, and you build it yourself: [android/README.md](android/README.md) (in Portuguese).
+
+<p align="center">
+  <img src="docs/img/app-now.png" alt="Android app: percentage left of each limit, two plans per row (made-up data)" width="260">
+  <img src="docs/img/app-chart.png" alt="Android app: chart with the pace of each weekly limit (made-up data)" width="260">
+  <img src="docs/img/app-widget.png" alt="Home screen widget: percentage left in 5 hours and in the week for each plan (made-up data)" width="260">
+</p>
+
 ## What each plan shows
 
 | Plan | Limit left and reset time | Spend by folder and conversation | Read from |

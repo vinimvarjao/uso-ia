@@ -4,6 +4,14 @@ Um app para acompanhar **o seu** painel uso-ia no celular. Não há servidor do 
 
 A entrada e a tela **Agora** (limites e gráfico de ritmo) são nativas. **Gastos**, **Chats** e os detalhes e alertas do Agora ainda são as páginas do painel, abertas dentro do app.
 
+<p align="center">
+  <img src="../docs/img/app-now.png" alt="Tela Agora: limites de cada plano (dados inventados)" width="260">
+  <img src="../docs/img/app-chart.png" alt="Tela Agora: gráfico de ritmo (dados inventados)" width="260">
+  <img src="../docs/img/app-widget.png" alt="Widget na tela inicial (dados inventados)" width="260">
+</p>
+
+*Dados inventados.*
+
 ## O que precisa existir antes
 
 - Um painel uso-ia instalado e no ar (veja o README na raiz). O app sozinho não coleta nem guarda dados de uso. A pasta `local/` (só limites, no computador) não tem painel.
